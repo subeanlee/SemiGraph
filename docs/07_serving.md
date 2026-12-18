@@ -54,6 +54,7 @@ Lambda에는 Ollama와 Neo4j를 둘 수 없으므로, LLM 없이(`SEMIGRAPH_USE_
 - 함수: ECR 이미지, arm64, 메모리 1024MB, 제한 시간 30초. 환경 변수 `SEMIGRAPH_S3_BUCKET`.
 - 권한: 실행 역할에 해당 버킷의 `graph/*` 읽기(`s3:GetObject`)만 허용한다.
 - 확인은 Function URL(인증 없음)을 잠시 열어 `/health`와 골든 20문항을 호출한 뒤 URL과 배포용 액세스 키를 삭제했다.
+- 같은 20문항의 답이 로컬 Neo4j(LLM 없음) 기록과 모두 같았다(`python scripts/compare_runs.py eval/runs/serving_neo4j_nollm.jsonl eval/runs/serving_lambda.jsonl` → 같은 답 20/20).
 
 만들 때 알게 된 점
 - Docker Desktop이 기본으로 붙이는 출처 증명(provenance) 때문에 이미지가 "이미지 목록" 형식으로 올라가면 Lambda가 받지 않는다(함수 생성 시 manifest 미지원 오류). `docker buildx build --provenance=false --sbom=false ... --push`로 올리면 된다.
