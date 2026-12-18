@@ -1,6 +1,7 @@
 """v2 에이전트 시험: 질문 해석 규칙, 코드 계산, 정정 관계 따라가기, 0건 처리, LangGraph 경로."""
 
 import json
+from pathlib import Path
 
 import pytest
 from test_graph import TOPICS, _setup
@@ -208,3 +209,77 @@ def _check_api(client):
     assert r.status_code == 200 and body["answer"].startswith("정정공시") and body["seconds"] >= 0 and body["checks"]["ids_in_retrieved"]
     assert client.post("/ask", json={"question": ""}).status_code == 422
     assert client.post("/ask", json={"question": "가" * 501}).status_code == 422
+
+
+# ---- S3 백엔드(Lambda용): 내려받기와 환경변수 경로 ----
+class FakeS3:
+    """boto3 클라이언트 대역. download_file(bucket, key, filename)만 흉내 낸다."""
+
+    def __init__(self, files: dict[str, bytes]):
+        self.files, self.calls = files, []
+
+    def download_file(self, bucket, key, filename):
+        self.calls.append((bucket, key))
+        if key not in self.files:
+            raise KeyError(key)
+        Path(filename).write_bytes(self.files[key])
+
+
+def _graph_files(store_dir):
+    from semigraph.serve.s3_graph import REQUIRED_FILES
+
+    return {f"graph/{n}": (Path(store_dir) / n).read_bytes() for n in REQUIRED_FILES}
+
+
+def test_s3_required_files_match_csv_store(tmp_path, monkeypatch):
+    """REQUIRED_FILES가 CsvGraphStore가 실제로 여는 파일과 같아야 한다(목록이 어긋나면 Lambda에서만 깨진다)."""
+    paths, companies = _setup(tmp_path)
+    write_graph(build_graph(paths, companies, TOPICS, tmp_path / "none.csv"), paths)
+    opened = []
+    real = CsvGraphStore.__init__.__globals__["read_csv"]
+    monkeypatch.setitem(CsvGraphStore.__init__.__globals__, "read_csv", lambda p: (opened.append(Path(p).name), real(p))[1])
+    CsvGraphStore(paths.graph_dir)
+    from semigraph.serve.s3_graph import REQUIRED_FILES
+
+    assert sorted(opened) == sorted(REQUIRED_FILES)
+
+
+def test_s3_download_and_agent_answers_same(tmp_path, monkeypatch):
+    paths, companies = _setup(tmp_path)
+    write_graph(build_graph(paths, companies, TOPICS, tmp_path / "none.csv"), paths)
+    fake = FakeS3(_graph_files(paths.graph_dir))
+    from semigraph.serve.s3_graph import download_graph, graph_dir_from_env
+
+    out = download_graph("b", "graph/", tmp_path / "dl", fake)
+    assert out == tmp_path / "dl" and len(fake.calls) == 8 and all(c[0] == "b" for c in fake.calls)
+    q = "한미반도체 신규시설투자의 정정공시는 몇 건이고 접수번호는?"
+    assert SemiGraphAgent(CsvGraphStore(out), None).run(q)["answer"] == SemiGraphAgent(CsvGraphStore(paths.graph_dir), None).run(q)["answer"]
+    monkeypatch.setenv("SEMIGRAPH_S3_BUCKET", "b")
+    monkeypatch.setenv("SEMIGRAPH_S3_CACHE", str(tmp_path / "cache"))
+    assert graph_dir_from_env(fake) == tmp_path / "cache" and (tmp_path / "cache" / "event.csv").exists()
+
+
+def test_s3_missing_file_and_empty_bucket(tmp_path):
+    from semigraph.errors import SemigraphError
+    from semigraph.serve.s3_graph import download_graph
+
+    with pytest.raises(SemigraphError, match="event.csv"):
+        download_graph("b", "graph", tmp_path / "x", FakeS3({}))
+    with pytest.raises(SemigraphError, match="BUCKET"):
+        download_graph("", "graph", tmp_path / "y", FakeS3({}))
+
+
+def test_build_agent_s3_backend(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from semigraph.serve import api, s3_graph
+
+    paths, companies = _setup(tmp_path)
+    write_graph(build_graph(paths, companies, TOPICS, tmp_path / "none.csv"), paths)
+    fake = FakeS3(_graph_files(paths.graph_dir))
+    monkeypatch.setattr(s3_graph, "_client", lambda: fake)
+    for k, v in {"SEMIGRAPH_BACKEND": "s3", "SEMIGRAPH_USE_LLM": "0", "SEMIGRAPH_S3_BUCKET": "b", "SEMIGRAPH_S3_CACHE": str(tmp_path / "c")}.items():
+        monkeypatch.setenv(k, v)
+    with TestClient(api.create_app()) as client:
+        body = client.post("/ask", json={"question": "한미반도체 신규시설투자의 정정공시는 몇 건이고 접수번호는?"}).json()
+        assert client.get("/health").json()["backend"] == "s3" and body["answer"].startswith("정정공시")

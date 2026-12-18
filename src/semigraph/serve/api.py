@@ -1,7 +1,7 @@
 """FastAPI 서버. 에이전트(`semigraph.agent`)를 그대로 호출하고 응답 시간을 함께 돌려준다.
 
 환경변수(모두 선택, NEO4J_PASSWORD는 neo4j 백엔드에서 필수)
-  SEMIGRAPH_BACKEND   neo4j(기본) | csv
+  SEMIGRAPH_BACKEND   neo4j(기본) | csv | s3   — s3는 SEMIGRAPH_S3_BUCKET/PREFIX의 CSV를 내려받아 csv와 같게 동작
   SEMIGRAPH_USE_LLM   1(기본) | 0   — 0이면 규칙과 코드 계산만 쓴다(LLM 호출 없음)
   SEMIGRAPH_DATA      csv 백엔드가 읽을 data 폴더(기본 data)
   SEMIGRAPH_LLM_MODEL, OLLAMA_HOST, NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
@@ -32,7 +32,14 @@ def build_agent():
     from semigraph.settings import DataPaths
 
     backend = os.environ.get("SEMIGRAPH_BACKEND", "neo4j")
-    store = Neo4jGraphStore() if backend == "neo4j" else CsvGraphStore(DataPaths(Path(os.environ.get("SEMIGRAPH_DATA", "data"))).graph_dir)
+    if backend == "neo4j":
+        store = Neo4jGraphStore()
+    elif backend == "s3":
+        from semigraph.serve.s3_graph import graph_dir_from_env
+
+        store = CsvGraphStore(graph_dir_from_env())
+    else:
+        store = CsvGraphStore(DataPaths(Path(os.environ.get("SEMIGRAPH_DATA", "data"))).graph_dir)
     llm = None
     if os.environ.get("SEMIGRAPH_USE_LLM", "1") != "0":
         from semigraph.evaluation.llm import OllamaLLM

@@ -13,6 +13,7 @@ dynamic = ["dependencies"]  # 의존성 목록은 requirements.txt 한 곳에서
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
 serve = ["fastapi", "uvicorn", "neo4j", "langgraph"]  # API 서빙(에이전트 v2는 임베딩이 필요 없다)
+s3 = ["boto3"]  # S3에서 그래프 CSV를 읽을 때(Lambda 배포 포함)
 eval = ["numpy", "faiss-cpu", "sentence-transformers", "neo4j", "langgraph"]  # 평가·서빙에만 필요(수집·그래프 변환에는 불필요)
 
 [project.scripts]

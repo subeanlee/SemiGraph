@@ -1,6 +1,6 @@
 """사용:
-  python -m semigraph.agent ask "한미반도체가 SK하이닉스를 상대로 공시한 공급계약은 몇 건인가?" [--backend csv|neo4j] [--no-llm]
-  python -m semigraph.agent eval --set golden|dev [--backend csv|neo4j] [--no-llm] [--out 기록.jsonl]
+  python -m semigraph.agent ask "한미반도체가 SK하이닉스를 상대로 공시한 공급계약은 몇 건인가?" [--backend csv|neo4j|s3] [--no-llm]
+  python -m semigraph.agent eval --set golden|dev [--backend csv|neo4j|s3] [--no-llm] [--out 기록.jsonl]
   python -m semigraph.agent eval --questions eval/heldout_v2.json --no-llm
 
 --no-llm 이면 LLM 없이 규칙만으로 조회 조건을 정한다(Ollama가 꺼져 있어도 되고 몇 초 안에 끝난다).
@@ -19,7 +19,13 @@ from semigraph.settings import DataPaths
 def _store(backend: str, data: Path):
     from semigraph.evaluation.graphstore import CsvGraphStore, Neo4jGraphStore
 
-    return Neo4jGraphStore() if backend == "neo4j" else CsvGraphStore(DataPaths(data).graph_dir)
+    if backend == "neo4j":
+        return Neo4jGraphStore()
+    if backend == "s3":  # SEMIGRAPH_S3_BUCKET 등 환경변수 필요(serve/s3_graph.py)
+        from semigraph.serve.s3_graph import graph_dir_from_env
+
+        return CsvGraphStore(graph_dir_from_env())
+    return CsvGraphStore(DataPaths(data).graph_dir)
 
 
 def _agent(a):
@@ -80,7 +86,7 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     for name, fn in (("ask", cmd_ask), ("eval", cmd_eval)):
         c = sub.add_parser(name)
-        c.add_argument("--backend", choices=["csv", "neo4j"], default="csv")
+        c.add_argument("--backend", choices=["csv", "neo4j", "s3"], default="csv")
         c.add_argument("--no-llm", action="store_true")
         c.add_argument("--llm-model", default=None)
         if name == "ask":

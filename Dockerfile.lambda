@@ -1,0 +1,14 @@
+# AWS Lambda(컨테이너 이미지)용. 그래프 CSV는 이미지에 넣지 않고 시작할 때 S3에서 내려받는다.
+# Lambda Web Adapter가 Lambda 호출을 로컬 HTTP 요청으로 바꿔 주므로 FastAPI 코드를 그대로 쓴다.
+FROM public.ecr.aws/docker/library/python:3.11-slim
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.0.0 /lambda-adapter /opt/extensions/lambda-adapter
+WORKDIR /var/task
+COPY pyproject.toml requirements.txt README.md ./
+COPY src ./src
+RUN pip install --no-cache-dir ".[serve,s3]"
+# Lambda에는 Ollama와 Neo4j가 없다: 규칙과 코드 계산만 쓰고(LLM 끔), 그래프는 S3의 CSV를 읽는다.
+ENV SEMIGRAPH_BACKEND=s3 \
+    SEMIGRAPH_USE_LLM=0 \
+    SEMIGRAPH_S3_PREFIX=graph/
+# 어댑터의 기본 포트는 8080이다. 버킷 이름과 리전은 Lambda 환경 변수로 넣는다.
+CMD ["uvicorn", "semigraph.serve.api:app", "--host", "0.0.0.0", "--port", "8080"]

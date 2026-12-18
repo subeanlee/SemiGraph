@@ -20,7 +20,7 @@ OpenDART 수집 → 공시 표 구조화(Event) → 그래프 CSV → Neo4j 적�
 | 구조화 | 수시공시 표를 규칙으로 Event화, 정정 관계 추정 | `events.py`, `graph.py` |
 | 그래프 | 노드 6종, 관계 8종, Neo4j 적재와 검증 | `neo4j/`, `docs/03_graph_catalog.md` |
 | 에이전트 | 조건 추출, 규칙 해석, 그래프 조회, 코드 계산, 근거 검증 | `src/semigraph/agent` |
-| 서빙 | `/ask`, `/health` API와 응답 시간 측정 | `src/semigraph/serve`, `scripts/measure_latency.py` |
+| 서빙 | `/ask`, `/health` API, Docker, AWS Lambda(컨테이너 + S3 그래프 CSV) 배포 프로토타입, 응답 시간 측정 | `src/semigraph/serve`, `Dockerfile`, `Dockerfile.lambda`, `scripts/measure_latency.py` |
 | 평가 | 동결 골든셋, 코드 지문, 채점 | `src/semigraph/evaluation`, `eval/` |
 
 수집 범위는 2024-12-11부터 2026-12-10까지이며 공시 5,351건을 수집했습니다. 이 중 수시공시를 Event 67개로 구조화했고, 그래프는 노드 352개와 관계 581개입니다. 설계는 [`docs/02_ontology.md`](docs/02_ontology.md)에 있습니다.
@@ -44,6 +44,7 @@ LLM은 조건 추출(plan)과 규칙이 읽지 못한 칸의 보완(refine)에�
 - 틀린 답의 대부분은 검색이 아니라, 근거를 읽은 뒤 8B 모델이 세고 고르는 단계에서 나왔습니다.
 - 이를 반영한 v2 에이전트는 골든 20/20입니다. 이 결과는 오류를 확인한 뒤 규칙을 만든 회귀 결과라서 성능 주장에 쓰지 않습니다. 새로 작성해 DART와 대조한 12문항에서는 8/12였고, 실패 원인(정정의 정정 미반영, 규칙 누락, 채점 사양)은 보고서에 정리했습니다.
 - 서빙 응답 시간(Neo4j, Apple M2 8GB): LLM 조건 추출 포함 평균 5.6초, 규칙과 코드 계산만 쓰면 평균 0.01초입니다.
+- AWS Lambda(시드니, LLM 없음, S3 CSV) 배포 프로토타입: 골든 20문항 요청에 모두 응답했고 평균 왕복 0.83초(네트워크 포함)입니다. 운영 서비스가 아니며 Lambda에는 LLM을 올리지 않았습니다.
 
 상세: [`docs/06_evaluation_report.md`](docs/06_evaluation_report.md), [`docs/07_serving.md`](docs/07_serving.md)
 
