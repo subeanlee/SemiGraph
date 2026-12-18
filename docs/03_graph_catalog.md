@@ -11,8 +11,8 @@
 | 노드 종류 | 6종 (Company, ExternalOrganization, Document, Event, FinancialFact, Topic). Company·ExternalOrganization은 공통 상위 라벨 `Organization`도 가진다 |
 | 관계 종류 | 8종 (ANNOUNCED, INVOLVES, SUPPLIES_TO, SUBSIDIARY_OF, CORRECTS, ABOUT, HAS_FACT, REPORTED_IN) |
 | 노드 합계 | 352 (FinancialFact 144 · Document 102 · Event 67 · ExternalOrganization 16 · Topic 14 · Company 9) |
-| 관계 합계 | 574 (REPORTED_IN 211 · HAS_FACT 144 · ABOUT 75 · ANNOUNCED 67 · INVOLVES 41 · CORRECTS 21 · SUPPLIES_TO 9 · SUBSIDIARY_OF 6) |
-| 검증 | 생성 CSV의 개수와 Neo4j 개수 일치, 사건·주제 개수 교차 검산, 정정 사슬·비율 불일치를 DART 화면과 직접 대조 (5절) |
+| 관계 합계 | 581 (REPORTED_IN 211 · HAS_FACT 144 · ABOUT 82 · ANNOUNCED 67 · INVOLVES 41 · CORRECTS 21 · SUPPLIES_TO 9 · SUBSIDIARY_OF 6) |
+| 검증 | 생성 CSV의 개수와 Neo4j 개수 일치, Event·주제 개수 교차 검산, 정정 사슬·비율 불일치를 DART 화면과 직접 대조 (5절) |
 
 ### 구조를 한 줄씩 읽기
 
@@ -24,7 +24,7 @@ Company ──SUPPLIES_TO──▶ Company 또는 ExternalOrganization  (공급�
 Company/ExternalOrganization ──SUBSIDIARY_OF──▶ Company  (종속회사 공시에서 유도)
 ```
 
-핵심 질문 "기업 A는 어떤 사건·이슈·관계 속에서 등장하는가?"는 **Company → Event → (상대 기업 / 주제 / 출처 문서)** 경로로 답한다.
+핵심 질문 "기업 A는 어떤 Event·이슈·관계 속에서 등장하는가?"는 **Company → Event → (상대 기업 / 주제 / 출처 문서)** 경로로 답한다.
 
 ---
 
@@ -35,11 +35,11 @@ Company/ExternalOrganization ──SUBSIDIARY_OF──▶ Company  (종속회사
 | Company | `corp_code` | DART 고유번호로 식별되는 상장사. 그래프의 앵커 | 9 | OpenDART 기업코드 + 수집 대상 목록. 수집 대상 8개사 + 공시 상대방으로 자동 연결된 상장사 1(삼성전기) | name, stock_code, value_chain_role, tracked |
 | ExternalOrganization | `org_id` | 수집 대상이 아닌 기업·기관(비상장, 해외, 익명, 종속회사) | 16 | 공시 표의 상대방 이름을 정규화. 익명 표기("글로벌 대형기업" 등)는 공시마다 `anon:<접수번호>`로 따로 둔다(합치지 않음) | name, name_raw, anonymized |
 | Document | `rcept_no` | DART 공시 문서 한 건 | 102 | 공시 목록 API | report_nm, rcept_dt, doc_type, source_url |
-| Event | `event_id`(=접수번호) | 수시공시로 확인되는 사건 한 건. 그래프의 뼈대 | 67 | 수시공시 표를 규칙으로 구조화 | 아래 "Event 속성" |
+| Event | `event_id`(=접수번호) | 수시공시로 확인되는 Event 한 건. 그래프의 뼈대 | 67 | 수시공시 표를 규칙으로 구조화 | 아래 "Event 속성" |
 | FinancialFact | `fact_id` | 재무제표 지표 값(기업·연도·지표·연결/별도) | 144 | OpenDART 재무제표 API (연결 우선, 없으면 별도) | year, metric, value, unit, fs_div |
 | Topic | `topic_id` | 통제 어휘로 정의한 주제·이슈 | 14 | `config/ontology/topics.csv` | label, kind, keywords |
 
-**Event 속성** (`event.csv`의 열. 사건 유형마다 일부만 채워진다)
+**Event 속성** (`event.csv`의 열. Event 유형마다 일부만 채워진다)
 
 | 묶음 | 속성 |
 |---|---|
@@ -51,11 +51,11 @@ Company/ExternalOrganization ──SUBSIDIARY_OF──▶ Company  (종속회사
 | 합병·분할 | relation, effective_date |
 | 자산양수 | asset, acquired_on, price_raw, price_krw |
 
-`scope=subsidiary`는 "(종속회사의주요경영사항)" 공시로, 공시한 회사가 아니라 그 **종속회사의 사건**이다(`subsidiary`에 종속회사 이름). 집계할 때 본인 사건과 섞이지 않게 `scope`를 구분한다.
+`scope=subsidiary`는 "(종속회사의주요경영사항)" 공시로, 공시한 회사가 아니라 그 **종속회사의 Event**이다(`subsidiary`에 종속회사 이름). 집계할 때 본인 Event와 섞이지 않게 `scope`를 구분한다.
 
 긴 서술 필드는 300자로 자르고 `…`을 붙인다.
 
-### 사건 유형별 분포 (합계 67)
+### Event 유형별 분포 (합계 67)
 
 | event_type | 건수 | 대표 주제(ABOUT primary) |
 |---|---|---|
@@ -73,9 +73,9 @@ Company/ExternalOrganization ──SUBSIDIARY_OF──▶ Company  (종속회사
 
 주체별로는 scope `self` 49건, `subsidiary` 18건이다.
 
-### 기업별 사건 (건수)
+### 기업별 Event (건수)
 
-| 기업 | 사건 유형(건수) | 합 |
+| 기업 | Event 유형(건수) | 합 |
 |---|---|---|
 | SK하이닉스 | capital_increase 8, equity_investment 5, business_acquisition 5, facility_investment 4, business_disposal 3, asset_transaction 2, other 1 | 28 |
 | 한미반도체 | supply_contract 8, facility_investment 2, equity_investment 2 | 12 |
@@ -93,21 +93,21 @@ SK하이닉스의 건수가 많은 것은 SK하이닉스 NAND Product Solutions�
 
 | 관계 | 방향 | 의미 | 개수 | 방법 | 관계 속성 |
 |---|---|---|---|---|---|
-| ANNOUNCED | Company → Event | 기업이 수시공시로 사건을 공시했다 | 67 | rule | — |
-| INVOLVES | Event → Company / ExternalOrganization | 사건의 상대방·대상. 공급계약은 계약상대, 지분투자는 발행회사, 합병은 합병상대회사 | 41 (Company 6 + External 35) | rule | role, raw_name |
+| ANNOUNCED | Company → Event | 기업이 수시공시로 Event를 공시했다 | 67 | rule | — |
+| INVOLVES | Event → Company / ExternalOrganization | Event의 상대방·대상. 공급계약은 계약상대, 지분투자는 발행회사, 합병은 합병상대회사 | 41 (Company 6 + External 35) | rule | role, raw_name |
 | SUPPLIES_TO | Company → Company / ExternalOrganization | 공시한 기업(공급자) → 계약상대(고객). 공급계약 Event에서 유도 | 9 (Company 6 + External 3) | derived | via_event, amount_krw, start, end |
 | SUBSIDIARY_OF | Company / ExternalOrganization → Company | 종속회사 공시에서 확인된 종속 관계. 지분율은 담지 않는다 | 6 (공시 18건에서 유도) | derived | basis, first_event, n_events |
 | CORRECTS | Event → Event | 정정공시가 원공시를 정정 | 21 (explicit 14 + inferred 7) | rule | basis(explicit/inferred) |
-| ABOUT | Event → Topic | 사건이 어떤 주제에 대한 것인가 | 75 (primary 53 + keyword 22) | rule | basis, matched |
+| ABOUT | Event → Topic | Event가 어떤 주제에 대한 것인가 | 82 (primary 53 + keyword 29) | rule | basis, matched |
 | HAS_FACT | Company → FinancialFact | 기업의 재무 지표 값 | 144 | api | — |
 | REPORTED_IN | Event → Document, FinancialFact → Document | 근거가 된 공시 문서(출처 추적) | 211 (Event 67 + FinancialFact 144) | api | — |
 
 **방법의 뜻.** `api` = 정형 API 값을 그대로 사용 · `rule` = 정해진 서식을 규칙으로 읽음 · `derived` = 이미 만든 그래프 요소에서 규칙으로 유도. 이 단계에는 LLM이 만든 관계가 없다.
 
 **관계를 읽을 때 주의할 점**
-- **ABOUT.basis**: `primary`는 사건 유형이 정하는 기본 주제(시설투자 → fab_expansion), `keyword`는 `topics.csv` 키워드가 목적·대상 같은 핵심 필드에서 일치해 붙은 보조 주제다. keyword 건은 일치한 단어가 `matched`에 남는다.
+- **ABOUT.basis**: `primary`는 Event 유형이 정하는 기본 주제(시설투자 → fab_expansion), `keyword`는 `topics.csv` 키워드가 목적·대상 같은 핵심 필드에서 일치해 붙은 보조 주제다. keyword 건은 일치한 단어가 `matched`에 남는다.
 - **CORRECTS.basis**: `explicit`는 정정공시가 적은 원공시 제출일로 원공시를 찾은 것이고, `inferred`는 제출일이 없거나 신뢰할 수 없어 같은 기업·유형의 이전 공시가 정확히 1건일 때 추정한 것이다(사람 확인 대상). 연결하지 못한 정정은 관계를 만들지 않고 `Event.correction_status`(unresolved/ambiguous)에 남긴다.
-- **정정이 원공시를 대체하는 경우**: 정정 후 본문의 핵심 값을 읽었고 연결이 `explicit`이면 원공시에 `superseded_by`를 둔다. 금액·건수를 합칠 때는 `superseded_by`가 비어 있는 사건만 센다(이중 집계 방지). 공급계약은 대체된 원공시에서 SUPPLIES_TO를 만들지 않는다.
+- **정정이 원공시를 대체하는 경우**: 정정 후 본문의 핵심 값을 읽었고 연결이 `explicit`이면 원공시에 `superseded_by`를 둔다. 금액·건수를 합칠 때는 `superseded_by`가 비어 있는 Event만 센다(이중 집계 방지). 공급계약은 대체된 원공시에서 SUPPLIES_TO를 만들지 않는다.
 - **SUBSIDIARY_OF**는 종속회사 공시의 표에서 종속회사 이름을 읽어 만든다. 한 번 이상 공시에 등장한 종속회사만 있으므로 전체 종속회사 목록이 아니다.
 - **분할공시**는 새로 생기는 법인이 기존 기업과 같다고 볼 수 없어 INVOLVES로 연결하지 않는다.
 
@@ -131,10 +131,10 @@ Neo4j 스키마 시각화에도 위 항목은 나타나지 않는다(코드가 �
 | 보고 싶은 것 | 입력 |
 |---|---|
 | 노드·관계 종류 전체 | `CALL db.schema.visualization()` |
-| 한미반도체가 등장하는 사건과 상대 | `MATCH (c:Company {name:'한미반도체'})-[:ANNOUNCED]->(e:Event)-[r]->(x) RETURN c,e,r,x LIMIT 60` |
+| 한미반도체가 등장하는 Event와 상대 | `MATCH (c:Company {name:'한미반도체'})-[:ANNOUNCED]->(e:Event)-[r]->(x) RETURN c,e,r,x LIMIT 60` |
 | 정정 사슬 | `MATCH p=(a:Event)-[:CORRECTS*1..]->(b:Event) RETURN p` |
 | 공급 관계 | `MATCH p=(c:Company)-[:SUPPLIES_TO]->(o) RETURN p` |
-| 기업–사건–주제 | `MATCH (c:Company)-[:ANNOUNCED]->(e:Event)-[:ABOUT]->(t:Topic) RETURN c,e,t LIMIT 100` |
+| 기업–Event–주제 | `MATCH (c:Company)-[:ANNOUNCED]->(e:Event)-[:ABOUT]->(t:Topic) RETURN c,e,t LIMIT 100` |
 
 그림은 `RETURN`에 노드나 경로를 반환해야 나온다. 속성을 반환하면 표로 나온다. `db.schema.visualization()`에서는 Company와 ExternalOrganization이 같이 가진 상위 라벨 `Organization`이 별도 원으로 한 번 더 그려진다(라벨 기준으로 그리기 때문이며 오류가 아니다).
 
@@ -147,14 +147,15 @@ Neo4j 스키마 시각화에도 위 항목은 나타나지 않는다(코드가 �
 | 확인 | 결과 |
 |---|---|
 | 노드 수: 생성 CSV(`graph_report.md`) vs Neo4j | 6종 모두 일치 (352) |
-| 관계 수 | REPORTED_IN 211 = 67 + 144, INVOLVES 41 = 6 + 35, SUPPLIES_TO 9 = 6 + 3, ABOUT 75, CORRECTS 21, SUBSIDIARY_OF 6, ANNOUNCED 67, HAS_FACT 144 (합계 574) |
+| 관계 수 | REPORTED_IN 211 = 67 + 144, INVOLVES 41 = 6 + 35, SUPPLIES_TO 9 = 6 + 3, ABOUT 82, CORRECTS 21, SUBSIDIARY_OF 6, ANNOUNCED 67, HAS_FACT 144 (합계 581) |
 | SUPPLIES_TO | 같은 두 기업 사이 계약이 `MERGE`로 합쳐지던 문제를 `via_event`를 관계 키로 넣어 해결. 한미반도체→SK하이닉스 5건이 모두 별도 관계로 적재됨 |
-| 사건 합계 | 기업별 합 67 = 유형별 합 67 = Event 수. scope self 49 + subsidiary 18 = 67 |
-| 주제 교차 검산 | ABOUT primary 53 = restructuring 19(합병·분할 9 + 자산양수 2 + 영업양수·양도 8) + fab_expansion 12 + strategic_investment 11 + funding 10 + shareholder_return 1. 각 값이 해당 사건 유형 건수와 일치. keyword 22 |
+| Event 합계 | 기업별 합 67 = 유형별 합 67 = Event 수. scope self 49 + subsidiary 18 = 67 |
+| 주제 교차 검산 | ABOUT primary 53 = restructuring 19(합병·분할 9 + 자산양수 2 + 영업양수·양도 8) + fab_expansion 12 + strategic_investment 11 + funding 10 + shareholder_return 1. 각 값이 해당 Event 유형 건수와 일치. keyword 29 (adv_packaging 9 · hbm 7 · ai_demand 4 · nand 3 · foundry 2 · fab_expansion 2 · funding 1 · restructuring 1) |
 | SUBSIDIARY_OF | `n_events` 합 4+1+6+4+1+2 = 18 = 종속회사 공시 건수 |
 | 정정 상태 | 28건 = resolved 14 + inferred 7 + unresolved 7. CORRECTS 21 = 14 + 7 |
 | 비율 검증 | 비율(투자금액÷자기자본 등)을 다시 계산해 공시 값과 비교: ok 26 · confirmed_inconsistent 4 (미해결 mismatch 0) |
 | 정정 대체 | `superseded_by` 대체 쌍 10건(아래 5-3의 한계 참고) |
+| 키워드 태그 점검 | 본문 검색(`scripts/check_hbm.py`)으로 HBM 태그가 빠진 공시를 찾아, 공급계약 서식의 계약 내용 칸 이름이 "세부내용"에서 "체결계약명"으로 바뀐 것과 HBM4 같은 세대 표기를 놓치는 규칙 두 가지를 고침. 고친 뒤 HBM 태그 7건 = 한미반도체 시설투자 2 + 공급계약 5, 본문에 HBM이 나오는 수시공시 10건 중 나머지 3건은 하나마이크론 증권신고서(산업 배경 설명) |
 | 수집 누락 점검 | 한미반도체 단일판매ㆍ공급계약: 그래프 8건 = DART 검색 8건. 기업당 10건 상한으로 2건이 빠졌던 것을 DART 검색과 대조해 발견하고 상한을 200으로 고침 |
 
 ### 5-2. 사람이 DART 화면과 직접 대조한 것
@@ -178,5 +179,5 @@ Neo4j 스키마 시각화에도 위 항목은 나타나지 않는다(코드가 �
 - 공급계약 중 "같은 고객에게 납품하는 수집 대상 기업 쌍" 질의는 현재 결과가 0건이다(공통 고객을 둔 기업 쌍이 데이터에 없음).
 - 수집 범위 밖의 원공시를 가진 정정(솔브레인 `20241213901216`, SK하이닉스 4건, 리노공업 2건)은 `unresolved`로 남는다. 모두 원공시가 2024-12-11 이전이다.
 - 정정이 여러 번 이어진 원공시는 가장 늦은 정정 1건만 `superseded_by`로 가리킨다. 하나마이크론의 중간 정정(4/22, 7/25)은 CORRECTS로 원공시에 연결되어 있으나 서로 대체 관계는 표시하지 않는다.
-- **SK하이닉스 종속회사 공시의 정정 사슬**: 같은 원공시를 2/13 정정(명시 연결)과 3/3 정정(추정 연결)이 함께 가리킨다. `superseded_by`는 명시 연결만 쓰므로 원공시 `20260128800941`·`20260128800915`는 2/13 정정으로 대체된 것으로 표시되고, 더 늦은 3/3 정정은 반영되지 않는다. 이 사건들의 "최신값" 질문은 아직 다루지 않는다(골든셋에 포함하지 않음).
-- 영업양수·양도 사건은 유형만 나누었고 금액·상대 필드는 아직 읽지 않는다.
+- **SK하이닉스 종속회사 공시의 정정 사슬**: 같은 원공시를 2/13 정정(명시 연결)과 3/3 정정(추정 연결)이 함께 가리킨다. `superseded_by`는 명시 연결만 쓰므로 원공시 `20260128800941`·`20260128800915`는 2/13 정정으로 대체된 것으로 표시되고, 더 늦은 3/3 정정은 반영되지 않는다. 이 Event들의 "최신값" 질문은 아직 다루지 않는다(골든셋에 포함하지 않음).
+- 영업양수·양도 Event는 유형만 나누었고 금액·상대 필드는 아직 읽지 않는다.

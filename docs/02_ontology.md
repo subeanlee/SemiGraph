@@ -10,7 +10,7 @@
 
 **온톨로지란** 그래프에 "어떤 종류의 노드(엔터티)가 있고, 어떤 관계로 이어지고, 각각 어떤 속성을 갖는가"를 미리 정해 둔 약속(스키마)입니다. 데이터베이스의 테이블 정의에 해당하지만, 단순한 칸 정의가 아니라 **이 세계를 어떤 개념으로 볼 것인가**를 포함합니다.
 
-**이 프로젝트가 답하려는 질문**은 "기업 A는 어떤 사건·이슈·관계 속에서 등장하는가?"입니다. 그래서 그래프의 중심에 *기업*과 *사건(Event)*을 두고, 사건을 문서·상대방·주제와 연결합니다.
+**이 프로젝트가 답하려는 질문**은 "기업 A는 어떤 Event·이슈·관계 속에서 등장하는가?"입니다. 그래서 그래프의 중심에 *기업*과 *Event(Event)*을 두고, Event를 문서·상대방·주제와 연결합니다.
 
 ```
                           ┌────────────┐
@@ -46,9 +46,9 @@
 |---|---|
 | SK하이닉스 사업보고서의 매출처·공급사 서술은 "세계 유수의 전자 업체", "9개사"처럼 익명 | 사업보고서 문장만으로는 기업 간 공급 관계를 촘촘하게 만들기 어렵다 |
 | 수시공시(신규시설투자, 단일판매·공급계약)는 서식이 고정된 표이고 금액·기간·상대방이 칸으로 들어 있다 | 규칙만으로 정확하게 구조화할 수 있다. 공급계약 공시 7건(정정 제외) 모두 계약상대 칸이 비어 있지 않음(아래 한계 참고) |
-| 수시공시 51건 중 20건(약 39%)이 정정공시 | 정정을 모델링하지 않으면 같은 사건이 중복되거나 틀린 값이 남는다 |
+| 수시공시 51건 중 20건(약 39%)이 정정공시 | 정정을 모델링하지 않으면 같은 Event가 중복되거나 틀린 값이 남는다 |
 
-그래서 **사건(Event)을 핵심 노드로 올리고**, 제품 분류(Product, PRODUCES, SUBCLASS_OF, USED_IN)는 범위에서 뺐습니다. 대신 사건·뉴스를 묶는 **통제된 주제 어휘(Topic)**와, 문서가 어떤 기업을 어떤 역할로 언급하는지(MENTIONS)를 넣었습니다.
+그래서 **Event(Event)을 핵심 노드로 올리고**, 제품 분류(Product, PRODUCES, SUBCLASS_OF, USED_IN)는 범위에서 뺐습니다. 대신 Event·뉴스를 묶는 **통제된 주제 어휘(Topic)**와, 문서가 어떤 기업을 어떤 역할로 언급하는지(MENTIONS)를 넣었습니다.
 
 ---
 
@@ -59,9 +59,9 @@
 | 클래스 | 한 줄 정의 | 식별자(왜 이것인가) | 실제 예 | 출처 → 방법 | 상태 |
 |---|---|---|---|---|---|
 | Company | 수집 대상 상장사 | `corp_code` (DART 고유번호. 이름은 표기가 달라 키로 못 쓴다) | SK하이닉스 `00164779` | 고유번호 파일 → api | implemented |
-| ExternalOrganization | 대상 밖 기업·기관 | `org_id` (정규화한 이름 또는 익명 식별자) | 삼성전기, UTAC Thai Limited | 사건의 상대방 칸 → rule | implemented |
+| ExternalOrganization | 대상 밖 기업·기관 | `org_id` (정규화한 이름 또는 익명 식별자) | 삼성전기, UTAC Thai Limited | Event의 상대방 칸 → rule | implemented |
 | Document | 공시 문서 한 건 | `rcept_no` (접수번호, DART가 부여하는 고유 번호) | 20261006800023 | 공시 목록 → api | implemented |
-| Event | 수시공시로 확인되는 사건 | `event_id` = 접수번호 | 한미반도체 공급계약 2026-10-06 | 수시공시 표 → rule | implemented |
+| Event | 수시공시로 확인되는 Event | `event_id` = 접수번호 | 한미반도체 공급계약 2026-10-06 | 수시공시 표 → rule | implemented |
 | FinancialFact | 재무 지표 값 | `fact_id` = 기업\|연도\|지표\|기준 | SK하이닉스 2025 매출 | 재무제표 API → api | implemented |
 | Topic | 통제 어휘 주제 | `topic_id` | `hbm`, `fab_expansion` | `topics.csv` → 수작업 정의 | implemented |
 | Evidence | LLM 추출의 근거 구절 | `evidence_id` | 사업보고서 문장 중 한 구절 | 섹션 텍스트 → llm + 검증 | planned |
@@ -77,7 +77,7 @@
 
 **Event 필드 이름이 코드와 같은 이유.** `events.py`가 뽑는 필드(`amount_krw`, `ratio_pct`, `counterparty` 등)는 온톨로지의 Event 속성과 이름이 같습니다. 어긋나면 `test_event_properties_cover_extractor_fields`가 실패해서, 스키마와 코드가 따로 놀지 않게 합니다.
 
-**날짜를 나눈 이유.** SK하이닉스의 한 타법인주식취득 정정공시는 접수일이 2026-11-20인데, 원공시는 2017-09-27에 제출되었고 2018-05-31에 한 번 정정된 뒤 다시 정정된 것입니다(DART 화면 확인). 그래서 `announced_on`(접수일), `original_filed_on`(원공시 제출일), `corrected_on`(정정일)을 구분합니다. 사건이 *언제* 일어났는지 묻는 질문에 접수일만 쓰면 틀릴 수 있기 때문입니다.
+**날짜를 나눈 이유.** SK하이닉스의 한 타법인주식취득 정정공시는 접수일이 2026-11-20인데, 원공시는 2017-09-27에 제출되었고 2018-05-31에 한 번 정정된 뒤 다시 정정된 것입니다(DART 화면 확인). 그래서 `announced_on`(접수일), `original_filed_on`(원공시 제출일), `corrected_on`(정정일)을 구분합니다. Event가 *언제* 일어났는지 묻는 질문에 접수일만 쓰면 틀릴 수 있기 때문입니다.
 
 ---
 
@@ -85,19 +85,19 @@
 
 | 관계 | 방향 | 의미 | 생성 방법 | 상태 |
 |---|---|---|---|---|
-| ANNOUNCED | Company → Event | 기업이 사건을 공시했다 | rule (공시 목록의 기업 코드) | implemented |
-| INVOLVES `{role, raw_name}` | Event → Organization | 사건의 상대방. 공급계약 `counterparty`, 지분취득 `investee`, 합병 `merger_partner` | rule (표의 칸) | implemented |
+| ANNOUNCED | Company → Event | 기업이 Event를 공시했다 | rule (공시 목록의 기업 코드) | implemented |
+| INVOLVES `{role, raw_name}` | Event → Organization | Event의 상대방. 공급계약 `counterparty`, 지분취득 `investee`, 합병 `merger_partner` | rule (표의 칸) | implemented |
 | SUPPLIES_TO | Organization → Organization | 공시한 기업(공급자) → 계약상대(고객) | derived (공급계약 Event에서 유도) | implemented |
 | CORRECTS `{basis}` | Event → Event | 정정공시가 원공시를 정정. basis는 explicit(제출일로 매칭)·inferred(추정). 연결 실패는 관계 대신 `Event.correction_status`(unresolved/ambiguous)로 남김 | rule (기업·유형·원공시 제출일로 매칭) | implemented |
 | SUBSIDIARY_OF `{basis, first_event, n_events}` | Organization → Company | 종속회사 → 모회사. "(종속회사의주요경영사항)" 공시 표 첫 행에서 읽는다(지분율은 공시에 없어 비움. 주석의 종속기업 표는 미구현) | rule | implemented |
 | MENTIONS `{role, evidence_ids}` | Document/News → Organization | 문서가 기업을 고객·공급·경쟁 등의 역할로 언급 | llm + 근거 검증 | planned |
 | COMPETES_WITH | Organization ↔ Organization | 경쟁 | llm + 근거 검증 | stretch |
-| ABOUT `{basis, matched}` | Event/News → Topic | 사건·뉴스의 주제. `primary`=사건 유형의 기본 주제, `keyword`=키워드로 붙은 보조 주제 | rule | implemented (Event) |
+| ABOUT `{basis, matched}` | Event/News → Topic | Event·뉴스의 주제. `primary`=Event 유형의 기본 주제, `keyword`=키워드로 붙은 보조 주제 | rule | implemented (Event) |
 | HAS_FACT | Company → FinancialFact | 기업의 재무 지표 | api | implemented |
 | REPORTED_IN | FinancialFact/Event → Document | 어느 문서에서 나왔나 | api | implemented |
 | FROM_DOCUMENT | Evidence → Document | 근거 구절이 어느 문서인가 | llm | planned |
 
-**SUPPLIES_TO를 "유도(derived)" 관계로 둔 이유.** v0.1에서는 사업보고서 문장에서 LLM으로 공급 관계를 뽑으려 했지만, 익명 표기가 많아 정확도가 불안했습니다. 공급계약 공시는 계약상대가 표의 칸이라 *틀릴 가능성이 낮습니다.* 그래서 "공시한 기업 → 계약상대" 관계를 규칙으로 유도하고(`via_event`로 근거 사건을 남김), 문장 추출은 별도 관계(MENTIONS)로 분리해 신뢰도를 구분합니다.
+**SUPPLIES_TO를 "유도(derived)" 관계로 둔 이유.** v0.1에서는 사업보고서 문장에서 LLM으로 공급 관계를 뽑으려 했지만, 익명 표기가 많아 정확도가 불안했습니다. 공급계약 공시는 계약상대가 표의 칸이라 *틀릴 가능성이 낮습니다.* 그래서 "공시한 기업 → 계약상대" 관계를 규칙으로 유도하고(`via_event`로 근거 Event를 남김), 문장 추출은 별도 관계(MENTIONS)로 분리해 신뢰도를 구분합니다.
 
 **MENTIONS의 역할(role)과 근거를 관계에 두는 이유.** "A사가 B사의 보고서에 어떤 맥락으로 나오는가"가 이 프로젝트의 핵심 질문이기 때문입니다. Neo4j 관계 속성은 중첩 구조를 담지 못해, 근거 구절은 Evidence 노드로 두고 관계에는 `evidence_ids` 목록만 둡니다.
 
@@ -122,7 +122,7 @@
 | 기간 | 2026-10-02 ~ 2027-12-17, 지역: 한국 |
 
 4. **검산**: 24,480,000,000 ÷ 576,684,619,527 × 100 = 4.2449… 이고 공시의 4.24와 소수 둘째 자리 표기의 한 단위(0.01) 안에서 일치하므로 통과합니다.
-5. **그래프 변환(graph)**: `(Company 한미반도체)-[:ANNOUNCED]->(Event)`, `(Event)-[:INVOLVES {role:'counterparty'}]->(ExternalOrganization 삼성전기)`, `(한미반도체)-[:SUPPLIES_TO {via_event, amount_krw}]->(삼성전기)`, 세부내용의 "AI 반도체"가 `ai_demand` 키워드와 맞아 보조 주제 `(Event)-[:ABOUT {basis:'keyword'}]->(Topic ai_demand)`. 공급계약은 사건 유형이 정하는 기본 주제가 없어 키워드로만 붙습니다.
+5. **그래프 변환(graph)**: `(Company 한미반도체)-[:ANNOUNCED]->(Event)`, `(Event)-[:INVOLVES {role:'counterparty'}]->(ExternalOrganization 삼성전기)`, `(한미반도체)-[:SUPPLIES_TO {via_event, amount_krw}]->(삼성전기)`, 세부내용의 "AI 반도체"가 `ai_demand` 키워드와 맞아 보조 주제 `(Event)-[:ABOUT {basis:'keyword'}]->(Topic ai_demand)`. 공급계약은 Event 유형이 정하는 기본 주제가 없어 키워드로만 붙습니다.
 
 ---
 
@@ -141,7 +141,7 @@ master → list → fin → docs → sections → events → graph → qa   (→
 | docs | 접수번호 → 원문 ZIP | **원본은 수정하지 않고 보관**한다(raw). 파싱 규칙을 바꿔도 다시 내려받지 않고 재현할 수 있다. 이미 있으면 건너뛰어(멱등성) 중단 후 재실행해도 안전하다 |
 | sections | ZIP → 섹션·표 | 사업보고서 '사업의 내용'을 7개 절로 나눈다. 목차에도 같은 제목이 있어 가장 긴 구간을 본문으로 고른다 |
 | events | 수시공시 표 → `events.jsonl` | **규칙 기반**. 서식이 고정된 데이터는 규칙이 더 정확하고 값끼리 검산할 수 있다. LLM은 서식이 없는 서술 문장에만 쓴다 |
-| graph | `events.jsonl` 등 → `graph/*.csv`, `load.cypher`, `review.csv` | 사건에서 관계를 **규칙으로 유도**한다(ANNOUNCED, INVOLVES, CORRECTS, SUPPLIES_TO, ABOUT). 같은 입력이면 같은 그래프가 나오고, Neo4j 적재는 CSV를 읽는 `MERGE`라 다시 올려도 중복이 생기지 않는다. 사람이 확인할 항목(익명 상대, 외부 이름, 정정 미연결, 비율 불일치, 유형별 표본)은 `review.csv`로 뽑는다 |
+| graph | `events.jsonl` 등 → `graph/*.csv`, `load.cypher`, `review.csv` | Event에서 관계를 **규칙으로 유도**한다(ANNOUNCED, INVOLVES, CORRECTS, SUPPLIES_TO, ABOUT). 같은 입력이면 같은 그래프가 나오고, Neo4j 적재는 CSV를 읽는 `MERGE`라 다시 올려도 중복이 생기지 않는다. 사람이 확인할 항목(익명 상대, 외부 이름, 정정 미연결, 비율 불일치, 유형별 표본)은 `review.csv`로 뽑는다 |
 | qa | 전체 → `qa_report.md` | 사람이 눈으로 보기 전에 기계가 잡을 수 있는 문제를 먼저 거른다 |
 
 **raw와 processed를 나누는 이유.** 원본(raw)은 한 번 받으면 바꾸지 않고, 가공 결과(processed)는 언제든 다시 만들 수 있습니다. 문제가 생겼을 때 "원본이 틀렸나, 내 코드가 틀렸나"를 분리해서 볼 수 있습니다.
@@ -161,7 +161,7 @@ master → list → fin → docs → sections → events → graph → qa   (→
 | INVOLVES(상대방) | 공급계약 `계약상대`, 지분취득 `발행회사`, 합병 `합병상대회사` | rule | "A사"·"글로벌 대형기업" 같은 익명 표기는 감지해 접수번호별 익명 노드로 둔다(합치지 않음). 이름은 괄호 앞부분만 정규화해 수집 대상·상장사 마스터와 대조하고, 못 찾으면 외부 조직 |
 | SUPPLIES_TO | 공급계약 Event | derived | 공시 기업 → 계약상대. 같은 두 기업 사이에 계약이 여러 건이어도 합쳐지지 않도록 적재 시 `via_event`를 관계의 MERGE 키로 쓴다. 정정 후 본문이 있는 정정공시가 원공시를 대체하면 원공시에서는 만들지 않는다(이중 집계 방지) |
 | CORRECTS | 정정공시의 `정정관련 공시서류제출일` | rule | 같은 기업·유형·제출일의 이벤트가 정확히 1건이면 `explicit`로 연결. 제출일을 읽지 못한 정정(주요사항보고서 정정 등)과, 공시에 적힌 원공시 제출일이 정정 접수일과 같거나 늦은 정정(원공시는 정정보다 먼저 제출되므로 공시 자체의 기재 오류로 본다. 한미반도체 `20260615800107` 사례)은 같은 기업·유형의 이전 비정정 공시가 1건뿐일 때만 `inferred`로 연결하고 사람이 확인. 0건이면 `unresolved`(수집 범위 밖), 2건 이상이면 `ambiguous`로 남김 |
-| ABOUT | 사건 유형(기본 주제) + 핵심 필드의 `topics.csv` 키워드(보조 주제) | rule | `basis`로 구분(primary/keyword). 영문 키워드는 단어 경계로만 매칭. 골든셋으로 정밀도·재현율 측정(예정) |
+| ABOUT | Event 유형(기본 주제) + 핵심 필드의 `topics.csv` 키워드(보조 주제) | rule | `basis`로 구분(primary/keyword). 영문 키워드는 단어 경계로만 매칭. 골든셋으로 정밀도·재현율 측정(예정) |
 | MENTIONS | 사업보고서 문장 | llm | 근거 구절이 원문에 그대로 있어야 적재 |
 
 ---
@@ -184,7 +184,7 @@ master → list → fin → docs → sections → events → graph → qa   (→
 | LLM 추출은 Evidence 없이 적재하지 않는다 | 근거 없는 관계가 그래프에 섞이는 것을 막는다 |
 | `Evidence.text_span`은 섹션 텍스트에 그대로 있어야 한다 | LLM이 지어낸 문장을 걸러낸다 |
 | 비율이 금액/기준금액과 안 맞으면 적재하지 않고 QA에 올린다 | 표 파싱 오류와 공시 오기를 잡는다 |
-| 표가 100개를 넘는 문서(증권신고서 등)는 구조화하지 않는다 | 사건 정보가 아니라 문서 전체라서 의미가 없다 |
+| 표가 100개를 넘는 문서(증권신고서 등)는 구조화하지 않는다 | Event 정보가 아니라 문서 전체라서 의미가 없다 |
 
 ---
 
@@ -204,7 +204,7 @@ MATCH (a:Company)-[:SUPPLIES_TO]->(x:Organization)<-[:SUPPLIES_TO]-(b:Company)
 WHERE a.corp_code < b.corp_code
 RETURN a.name, x.name, b.name;
 
-// CQ6: HBM 주제와 연결된 기업과 사건
+// CQ6: HBM 주제와 연결된 기업과 Event
 MATCH (t:Topic {topic_id: 'hbm'})<-[:ABOUT]-(e:Event)<-[:ANNOUNCED]-(c:Company)
 RETURN c.name, e.event_type, e.announced_on, e.amount_krw;
 
