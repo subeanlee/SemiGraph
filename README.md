@@ -41,15 +41,15 @@
 
 ```mermaid
 flowchart LR
-    Q([질문]) --> plan[plan<br/>LLM: 이름·날짜 칸 추출]
+    Q([질문]) --> plan[plan<br/>LLM: 기업·유형·주제·상대·날짜·범위 칸 추출<br/>LLM 없으면 건너뜀]
     plan --> ground[ground<br/>코드: 칸 검증, 의도 규칙]
     ground -->|규칙이 못 읽은 칸 있음| refine[refine<br/>LLM: 빈 칸만 보완]
     ground --> retrieve
-    refine --> retrieve[retrieve<br/>그래프 조회, 정정 관계 따라가기]
-    retrieve -->|결과 없음| abstain[abstain<br/>근거에 없음]
-    retrieve -->|결과 있음| compute[compute<br/>건수·합계·날짜 계산]
+    refine --> retrieve[retrieve<br/>그래프 조회 Neo4j 또는 CSV, 정정 관계 따라가기]
+    retrieve -->|조건에 맞는 공시 0건| abstain[abstain<br/>근거에 없음]
+    retrieve -->|조건에 맞는 공시 있음| compute[compute<br/>건수·합계·날짜 계산]
     abstain --> validate
-    compute --> validate[validate<br/>인용 접수번호 검증]
+    compute --> validate[validate<br/>답·인용 접수번호가 조회한 공시에 있는지 검증]
     validate --> A([답변])
 ```
 

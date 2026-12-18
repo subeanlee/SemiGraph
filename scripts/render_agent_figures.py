@@ -16,13 +16,13 @@ import sys
 from pathlib import Path
 
 ROLES = {
-    "plan": ("plan", "LLM이 질문에서\n기업·유형·날짜 칸만 추출", "llm"),
+    "plan": ("plan", "LLM이 기업·유형·주제·상대·날짜·범위\n칸만 추출(LLM이 없으면 건너뜀)", "llm"),
     "ground": ("ground", "코드가 칸을 검증하고\n구할 값(의도)을 규칙으로 결정", "code"),
-    "refine": ("refine", "규칙이 못 읽은 칸만\nLLM이 보완(조건부)", "llm"),
-    "retrieve": ("retrieve", "그래프 조회\n정정 관계 따라가기", "code"),
+    "refine": ("refine", "규칙이 못 읽은 칸만 LLM이 보완\n(LLM 사용 시, 조건부)", "llm"),
+    "retrieve": ("retrieve", "그래프 조회(Neo4j 또는 CSV)\n정정 관계 따라가기", "code"),
     "compute": ("compute", "건수·합계·날짜·비율을\n코드로 계산", "code"),
-    "abstain": ("abstain", "결과 없음 →\n'근거에 없음'(LLM 없음)", "code"),
-    "validate": ("validate", "인용 접수번호가\n조회 결과에 있는지 검증", "code"),
+    "abstain": ("abstain", "조건에 맞는 공시 0건 →\n'근거에 없음'(LLM 없음)", "code"),
+    "validate": ("validate", "답·인용 접수번호가 조회한\n공시에 있는지 검증", "code"),
 }
 FILL = {"llm": "#FFE9C7", "code": "#DDEBFF"}
 
