@@ -1,0 +1,249 @@
+{
+ "_설명": "사람이 쓴 질문 + CSV로 계산한 정답. DART 대조 전",
+ "questions": [
+  {
+   "q_id": "W01",
+   "group": "SK하이닉스/asset_transaction",
+   "style": "wording",
+   "kind": "count_all",
+   "type": "wording",
+   "question": "SK하이닉스가 자산양수결정 공시를 낸 횟수는 총 몇 번인지?",
+   "checks": [
+    {
+     "kind": "counts_include",
+     "value": [
+      2
+     ]
+    }
+   ],
+   "must_cite": [
+    "20260626000359",
+    "20260626000363"
+   ]
+  },
+  {
+   "q_id": "W02",
+   "group": "SK하이닉스/asset_transaction",
+   "style": "wording",
+   "kind": "first_date",
+   "type": "wording",
+   "question": "SK하이닉스의 자산양수결정 공시가 처음 올라온 날은?",
+   "checks": [
+    {
+     "kind": "date",
+     "value": "2026-06-26"
+    }
+   ],
+   "must_cite": [
+    "20260626000359"
+   ]
+  },
+  {
+   "q_id": "W03",
+   "group": "SK하이닉스/equity_investment",
+   "style": "wording",
+   "kind": "count_effective",
+   "type": "wording",
+   "question": "SK하이닉스 타법인주식 취득결정 공시 중에 지금도 유효한 공시는 총 몇 건인지?",
+   "checks": [
+    {
+     "kind": "counts_include",
+     "value": [
+      3
+     ]
+    }
+   ],
+   "must_cite": [
+    "20260303801364",
+    "20261120800721",
+    "20251203800001"
+   ]
+  },
+  {
+   "q_id": "W04",
+   "group": "SK하이닉스/equity_investment",
+   "style": "wording",
+   "kind": "latest_amount",
+   "type": "wording",
+   "question": "SK하이닉스의 타법인주식 취득결정의 최종 취득 금액은?",
+   "checks": [
+    {
+     "kind": "number",
+     "value": 1278893100000
+    }
+   ],
+   "must_cite": [
+    "20261120800721"
+   ]
+  },
+  {
+   "q_id": "W05",
+   "group": "SK하이닉스/equity_investment",
+   "style": "wording",
+   "kind": "list_corrections",
+   "type": "wording",
+   "question": "SK하이닉스 타법인주식 취득결정에서 정정된 공시의 건수와 해당 문서 번호는?",
+   "checks": [
+    {
+     "kind": "counts_include",
+     "value": [
+      4
+     ]
+    },
+    {
+     "kind": "id_set",
+     "value": [
+      "20251203800001",
+      "20260213800001",
+      "20260303801364",
+      "20261120800721"
+     ]
+    }
+   ],
+   "must_cite": [
+    "20251203800001",
+    "20260213800001",
+    "20260303801364",
+    "20261120800721"
+   ]
+  },
+  {
+   "q_id": "W06",
+   "group": "SK하이닉스/facility_investment",
+   "style": "wording",
+   "kind": "count_all",
+   "type": "wording",
+   "question": "SK하이닉스의 신규시설투자 공시는 총 몇 건인지?",
+   "checks": [
+    {
+     "kind": "counts_include",
+     "value": [
+      4
+     ]
+    }
+   ],
+   "must_cite": [
+    "20260225801974",
+    "20260722800829",
+    "20260807800602",
+    "20260807800613"
+   ]
+  },
+  {
+   "q_id": "W07",
+   "group": "SK하이닉스/facility_investment",
+   "style": "wording",
+   "kind": "first_date",
+   "type": "wording",
+   "question": "SK하이닉스가 신규시설투자을 제일 먼저 공시한 날짜는?",
+   "checks": [
+    {
+     "kind": "date",
+     "value": "2026-02-25"
+    }
+   ],
+   "must_cite": [
+    "20260225801974"
+   ]
+  },
+  {
+   "q_id": "W08",
+   "group": "SK하이닉스/facility_investment",
+   "style": "wording",
+   "kind": "latest_amount",
+   "type": "wording",
+   "question": "SK하이닉스의 신규시설투자 중 가장 최근 올라온 공시에 명시된 투자금액은 얼마야?",
+   "checks": [
+    {
+     "kind": "number",
+     "value": 35224600000000
+    }
+   ],
+   "must_cite": [
+    "20260807800613"
+   ]
+  },
+  {
+   "q_id": "W10",
+   "group": "리노공업/facility_investment",
+   "style": "wording",
+   "kind": "latest_amount",
+   "type": "wording",
+   "question": "리노공업 신규시설투자의 최종 투자금액은 얼마야?",
+   "checks": [
+    {
+     "kind": "number",
+     "value": 97182000000
+    }
+   ],
+   "must_cite": [
+    "20261130901213"
+   ]
+  },
+  {
+   "q_id": "W11",
+   "group": "한미반도체/equity_investment",
+   "style": "wording",
+   "kind": "list_corrections",
+   "type": "wording",
+   "question": "한미반도체의 타법인주식 취득결정 중 정정된 공시 번호를 알려줘",
+   "checks": [
+    {
+     "kind": "counts_include",
+     "value": [
+      1
+     ]
+    },
+    {
+     "kind": "id_set",
+     "value": [
+      "20260615800107"
+     ]
+    }
+   ],
+   "must_cite": [
+    "20260615800107"
+   ]
+  },
+  {
+   "q_id": "W12",
+   "group": "한미반도체/equity_investment",
+   "style": "wording",
+   "kind": "first_date",
+   "type": "wording",
+   "question": "한미반도체가 타법인주식 취득을 맨 처음 결정한 때는?",
+   "checks": [
+    {
+     "kind": "date",
+     "value": "2026-06-12"
+    }
+   ],
+   "must_cite": [
+    "20260612800119"
+   ]
+  },
+  {
+   "q_id": "W13",
+   "group": "한미반도체/equity_investment",
+   "style": "wording",
+   "kind": "latest_amount",
+   "type": "wording",
+   "question": "한미반도체 타법인주식 취득의 최종 금액은 얼마?",
+   "checks": [
+    {
+     "kind": "number",
+     "value": 50007996333
+    }
+   ],
+   "must_cite": [
+    "20260615800107"
+   ]
+  }
+ ],
+ "_제외": {
+  "W09": "원공시가 수집 기간 밖이라 그래프의 최초 공시가 정정공시임"
+ },
+ "_수정": {
+  "W03": "그래프는 4(정정의 정정 미연결). DART 체인 3개 기준 유효 3건으로 정답 수정"
+ }
+}

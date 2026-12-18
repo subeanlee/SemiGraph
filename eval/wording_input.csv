@@ -1,0 +1,14 @@
+q_id,group,kind,question
+W01,SK하이닉스/asset_transaction,count_all,SK하이닉스가 자산양수결정 공시를 낸 횟수는 총 몇 번인지?
+W02,SK하이닉스/asset_transaction,first_date,SK하이닉스의 자산양수결정 공시가 처음 올라온 날은?
+W03,SK하이닉스/equity_investment,count_effective,SK하이닉스 타법인주식 취득결정 공시 중에 지금도 유효한 공시는 총 몇 건인지?
+W04,SK하이닉스/equity_investment,latest_amount,SK하이닉스의 타법인주식 취득결정의 최종 취득 금액은?
+W05,SK하이닉스/equity_investment,list_corrections,SK하이닉스 타법인주식 취득결정에서 정정된 공시의 건수와 해당 문서 번호는?
+W06,SK하이닉스/facility_investment,count_all,SK하이닉스의 신규시설투자 공시는 총 몇 건인지?
+W07,SK하이닉스/facility_investment,first_date,SK하이닉스가 신규시설투자를 제일 먼저 공시한 날짜는?
+W08,SK하이닉스/facility_investment,latest_amount,SK하이닉스의 신규시설투자 중 가장 최근 올라온 공시에 명시된 투자금액은 얼마야?
+W09,리노공업/facility_investment,first_date,리노공업이 신규시설투자를 처음 공시한 날은?
+W10,리노공업/facility_investment,latest_amount,리노공업 신규시설투자의 최종 투자금액은 얼마야?
+W11,한미반도체/equity_investment,list_corrections,한미반도체의 타법인주식 취득결정 중 정정된 공시 번호를 알려줘
+W12,한미반도체/equity_investment,first_date,한미반도체가 타법인주식 취득결정을 맨 처음 공시한 때는?
+W13,한미반도체/equity_investment,latest_amount,한미반도체 타법인주식 취득결정의 최종 금액은 얼마?

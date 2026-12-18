@@ -1,0 +1,123 @@
+{
+ "_설명": "새 평가 문항. 정답은 그래프 CSV를 직접 읽어 계산했다(agent 코드 미사용). DART 대조 전",
+ "questions": [
+  {
+   "group": "한미반도체/equity_investment",
+   "style": "standard",
+   "kind": "count_all",
+   "type": "standard",
+   "question": "한미반도체의 타법인주식 및 출자증권 취득결정 공시는 정정공시를 포함해 모두 몇 건인가?",
+   "checks": [
+    {
+     "kind": "counts_include",
+     "value": [
+      2
+     ]
+    }
+   ],
+   "must_cite": [
+    "20260612800119",
+    "20260615800107"
+   ],
+   "q_id": "H01"
+  },
+  {
+   "group": "한미반도체/equity_investment",
+   "style": "standard",
+   "kind": "first_date",
+   "type": "standard",
+   "question": "한미반도체가 타법인주식 및 출자증권 취득결정을 처음 공시한 날은?",
+   "checks": [
+    {
+     "kind": "date",
+     "value": "2026-06-12"
+    }
+   ],
+   "must_cite": [
+    "20260612800119"
+   ],
+   "q_id": "H02"
+  },
+  {
+   "group": "한미반도체/equity_investment",
+   "style": "standard",
+   "kind": "list_corrections",
+   "type": "standard",
+   "question": "한미반도체의 타법인주식 및 출자증권 취득결정 정정공시는 몇 건이고 접수번호는?",
+   "checks": [
+    {
+     "kind": "counts_include",
+     "value": [
+      1
+     ]
+    },
+    {
+     "kind": "id_set",
+     "value": [
+      "20260615800107"
+     ]
+    }
+   ],
+   "must_cite": [
+    "20260615800107"
+   ],
+   "q_id": "H03"
+  },
+  {
+   "group": "한미반도체/equity_investment",
+   "style": "paraphrase",
+   "kind": "count_all",
+   "type": "paraphrase",
+   "question": "한미반도체가 타법인주식 및 출자증권 취득결정과 관련해 낸 공시는 정정까지 합쳐 전부 몇 개인가?",
+   "checks": [
+    {
+     "kind": "counts_include",
+     "value": [
+      2
+     ]
+    }
+   ],
+   "must_cite": [
+    "20260612800119",
+    "20260615800107"
+   ],
+   "q_id": "H04"
+  },
+  {
+   "group": "한미반도체/equity_investment",
+   "style": "paraphrase",
+   "kind": "first_date",
+   "type": "paraphrase",
+   "question": "한미반도체의 타법인주식 및 출자증권 취득결정이 맨 처음 나온 날짜는?",
+   "checks": [
+    {
+     "kind": "date",
+     "value": "2026-06-12"
+    }
+   ],
+   "must_cite": [
+    "20260612800119"
+   ],
+   "q_id": "H05"
+  },
+  {
+   "group": "한미반도체/equity_investment",
+   "style": "paraphrase",
+   "kind": "list_corrections",
+   "type": "paraphrase",
+   "question": "한미반도체가 타법인주식 및 출자증권 취득결정을 고쳐서 다시 낸 공시의 접수번호를 알려 주세요.",
+   "checks": [
+    {
+     "kind": "id_set",
+     "value": [
+      "20260615800107"
+     ]
+    }
+   ],
+   "must_cite": [
+    "20260615800107"
+   ],
+   "q_id": "H06"
+  }
+ ]
+}

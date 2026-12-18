@@ -1,0 +1,5 @@
+# Ollama 모델 정의. eval/ 폴더에서 `ollama create llama3-open-ko-8b -f Modelfile`로 만든다.
+# 평가 코드는 raw 모드로 호출하므로 채팅 템플릿을 쓰지 않는다(base 모델이라 지시 형식이 없다).
+FROM ./models/Llama-3-Open-Ko-8B.Q4_K_M.gguf
+PARAMETER num_ctx 4096
+PARAMETER temperature 0

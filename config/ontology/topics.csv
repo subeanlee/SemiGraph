@@ -1,0 +1,15 @@
+topic_id,label,kind,keywords,description
+hbm,HBM,product,HBM|고대역폭,AI 가속기용 고대역폭 메모리
+dram,DRAM,product,DRAM|D램|DDR5|LPDDR,휘발성 메모리 전반
+nand,NAND,product,NAND|낸드|SSD|eSSD|UFS,비휘발성 저장 메모리와 SSD
+foundry,파운드리,market,파운드리|Foundry|위탁생산,반도체 위탁생산 사업
+adv_packaging,첨단 패키징,technology,패키징|본더|BONDER|Hybrid Bonder|하이브리드 본더|TSV,칩 적층·접합 등 후공정 기술
+ai_demand,AI 수요,market,AI|인공지능|데이터센터|On-Device|온디바이스,AI 확산에 따른 반도체 수요
+fab_expansion,팹·생산설비 증설,issue,Fab|팹|공장|증설|클린룸|신규시설투자,생산 설비·공장 투자
+funding,자금조달,issue,유상증자|제3자배정|사채|전환권|차입,증자·사채 등 자금 조달
+restructuring,합병·분할·구조개편,issue,합병|회사분할|인적분할|물적분할|자산양수,지배구조·사업구조 변경
+trade_control,수출규제·무역,issue,수출통제|수출규제|관세|무역 분쟁,통상·규제 환경
+fx_risk,환율,issue,환율|외화|환위험,환율 변동 위험
+shareholder_return,주주환원,issue,자사주|배당|주식분할,자사주 취득·배당 등
+automotive_chip,차량용 반도체,market,차량용|Automotive|자동차용,자동차향 반도체 수요
+strategic_investment,지분 투자,issue,타법인|출자증권|지분 취득|지분취득,다른 회사 지분을 취득하는 투자(수요 대응과 구분)

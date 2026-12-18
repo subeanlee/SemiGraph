@@ -1,0 +1,345 @@
+# SemiGraph 온톨로지 v0.2 (초안)
+# 중심 질문: "기업 A는 어떤 사건·이슈·관계 속에서 등장하는가?" (맥락 중심)
+# 구조: core(산업 무관, 재사용) + domain(반도체 전용: Topic 어휘만 교체하면 다른 산업에 재사용)
+# 기계가 읽는 정의이며, 사람이 읽는 설명은 docs/02_ontology.md.
+# 각 클래스·관계의 status: implemented(코드로 생성됨) / planned(설계만) / stretch(시간이 남을 때)
+# method: api(정형 API) / rule(규칙 기반 파싱) / derived(다른 그래프 요소에서 규칙으로 유도) / llm(LLM 추출 + 근거 검증)
+version: "0.2"
+domain: semiconductor_value_chain
+status: draft
+
+changelog:
+  - "v0.1 -> v0.2: 공급망 중심에서 맥락(사건·이슈) 중심으로 전환"
+  - "Event를 보조에서 핵심 노드로 승격(수시공시 표를 규칙으로 구조화, 필드를 코드와 동일하게 정의)"
+  - "Topic(통제 어휘), NewsItem(뉴스 메타데이터, 선택 단계) 추가"
+  - "관계 추가: INVOLVES 확장, CORRECTS, SUBSIDIARY_OF, MENTIONS, ABOUT. SUPPLIES_TO는 공급계약 Event에서 유도하는 관계로 격하"
+  - "제거: Product, PRODUCES, SUBCLASS_OF, USED_IN, product_aliases (세부 공급망·제품 분류는 범위에서 제외)"
+
+classes:
+  # ---------------- core ----------------
+  Organization:
+    abstract: true
+    description: 기업·기관의 상위 클래스
+    properties:
+      name: {type: string, required: true}
+      anonymized: {type: boolean, description: "원문에서 'A사'처럼 익명으로 표기된 경우 true"}
+
+  Company:
+    parent: Organization
+    layer: core
+    status: implemented
+    description: DART 고유번호로 식별되는 수집 대상 상장사 (그래프의 앵커)
+    properties:
+      corp_code: {type: string, id: true, required: true}
+      stock_code: {type: string}
+      value_chain_role: {type: string, description: "config/companies.csv의 역할 (예: 메모리 IDM, 장비)"}
+      tracked: {type: boolean, description: "수집 대상 8개사면 true. 공시 상대방으로만 등장한 상장사는 false"}
+
+  ExternalOrganization:
+    parent: Organization
+    layer: core
+    status: implemented
+    description: 수집 대상이 아닌 기업·기관 (비상장, 해외, 익명 포함). corp_code가 없으면 여기에 둔다
+    properties:
+      org_id: {type: string, id: true, required: true, description: "정규화한 이름 또는 익명 식별자(문서·표기 기준)"}
+      name_raw: {type: string, description: "원문 표기 (예: 삼성전기 (SAMSUNG ELECTRO-MECHANICS CO., LTD.))"}
+
+  Document:
+    layer: core
+    status: implemented
+    description: DART 공시 문서 한 건
+    properties:
+      rcept_no: {type: string, id: true, required: true}
+      report_nm: {type: string}
+      rcept_dt: {type: date}
+      doc_type: {type: string, enum: [periodic, event]}
+      source_url: {type: string}
+
+  Evidence:
+    layer: core
+    status: planned
+    description: LLM이 추출한 관계의 근거가 되는 원문 구절 (출처 추적의 단위)
+    properties:
+      evidence_id: {type: string, id: true, required: true}
+      rcept_no: {type: string, required: true}
+      section: {type: string, required: true}
+      text_span: {type: string, required: true, description: "섹션 텍스트에 그대로 존재하는 구절(검증 규칙 참고)"}
+      char_start: {type: integer}
+      char_end: {type: integer}
+
+  FinancialFact:
+    layer: core
+    status: implemented
+    description: 재무제표 지표 값 (정형 데이터의 정답 기준)
+    properties:
+      fact_id: {type: string, id: true, required: true, description: "corp_code|year|metric|fs_div"}
+      year: {type: integer, required: true}
+      metric:
+        type: string
+        required: true
+        enum: [revenue, operating_income, net_income, total_assets, total_liabilities, total_equity]
+      value: {type: integer, required: true}
+      unit: {type: string}
+      fs_div: {type: string, enum: [CFS, OFS], description: "CFS 연결, OFS 별도(연결 데이터가 없을 때 대체)"}
+      concept_id: {type: string, description: "DART 응답의 account_id"}
+
+  Event:
+    layer: core
+    status: implemented
+    description: 수시공시로 확인되는 사건 한 건 (투자, 공급계약, 증자 등). 그래프의 뼈대
+    properties:
+      event_id: {type: string, id: true, required: true, description: "공시 접수번호"}
+      event_type:
+        type: string
+        required: true
+        enum:
+          - facility_investment
+          - supply_contract
+          - equity_investment
+          - capital_increase
+          - merger_split
+          - asset_transaction
+          - business_acquisition
+          - business_disposal
+          - stock_split
+          - trading_halt
+          - other
+      announced_on: {type: date, description: "접수일. 정정공시는 사건 시점과 다를 수 있다"}
+      is_correction: {type: boolean, description: "[기재정정] 공시 여부"}
+      report_nm: {type: string, description: "공시 보고서명"}
+      correction_status: {type: string, enum: [resolved, inferred, ambiguous, unresolved], description: "정정공시가 원공시와 연결되었는가. inferred=원공시 제출일을 읽지 못해 같은 기업·유형의 이전 공시가 1건뿐이라 추정"}
+      superseded_by: {type: string, description: "이 사건을 대체한 정정공시의 event_id"}
+      scope: {type: string, enum: [self, subsidiary], description: "사건의 주체. subsidiary=\"(종속회사의주요경영사항)\" 공시로, 공시한 회사가 아니라 그 종속회사의 사건"}
+      subsidiary: {type: string, description: "scope=subsidiary일 때 종속회사 이름(공시 표에서 읽음)"}
+      ratio_check: {type: string, enum: [ok, mismatch, confirmed_inconsistent], description: "금액/기준금액과 공시 비율의 검산 결과. confirmed_inconsistent=공시 화면 대조로 공시 자체의 불일치를 사람이 확인"}
+      # --- 공통 구조화 필드 (src/semigraph/events.py FIELD_MAP과 같은 이름) ---
+      target: {type: string, description: "투자대상"}
+      category: {type: string, description: "계약 구분"}
+      detail: {type: string, description: "계약 내용. 서식에 따라 '세부내용' 또는 '체결계약명' 칸"}
+      amount_krw: {type: integer, description: "투자금액 또는 계약금액(원)"}
+      base_krw: {type: integer, description: "비율의 기준 금액(자기자본 또는 최근 매출액, 원)"}
+      ratio_pct: {type: float, description: "기준 금액 대비 비율(%)"}
+      purpose: {type: string, description: "투자목적"}
+      start: {type: date, description: "투자기간 또는 계약기간 시작일"}
+      end: {type: date, description: "투자기간 또는 계약기간 종료일"}
+      board_date: {type: date, description: "이사회 결의일"}
+      counterparty: {type: string, description: "계약상대 원문 표기"}
+      relation: {type: string, description: "회사와의 관계"}
+      region: {type: string, description: "판매·공급 지역"}
+      contract_date: {type: date, description: "계약(수주)일"}
+      issuer: {type: string, description: "타법인 주식 취득 대상 발행회사"}
+      method: {type: string, description: "취득·증자·합병·분할 방식"}
+      acquire_on: {type: date, description: "취득예정일"}
+      new_shares: {type: integer, description: "증자 신주 수(보통주)"}
+      issue_price_krw: {type: integer, description: "신주 1주당 발행가액(원)"}
+      facility_funds_krw: {type: integer, description: "증자 자금조달 중 시설자금(원)"}
+      payment_date: {type: date, description: "증자 납입일"}
+      effective_date: {type: date, description: "합병기일"}
+      acquired_on: {type: date, description: "자산 양수일"}
+      asset: {type: string, description: "양수 목적물"}
+      price_raw: {type: string, description: "양수가액 원문(공시 서식 단위 백만원)"}
+      price_krw: {type: integer, description: "양수가액(원). price_raw x 1,000,000"}
+      # --- 정정공시 메타 ---
+      corrected_on: {type: date, description: "정정일자"}
+      original_filed_on: {type: date, description: "정정 대상 공시의 제출일"}
+      correction_reason: {type: string}
+
+  # ---------------- domain: 반도체 ----------------
+  Topic:
+    layer: domain
+    status: implemented
+    description: 통제된 어휘로 정의한 주제·이슈 (HBM, 팹 증설, 자금조달 등). 사건·뉴스를 같은 주제로 묶는 다리
+    properties:
+      topic_id: {type: string, id: true, required: true}
+      label: {type: string, required: true}
+      kind: {type: string, enum: [product, technology, market, issue]}
+      keywords: {type: list, description: "태깅 규칙에 쓰는 키워드. config/ontology/topics.csv가 원천"}
+
+  NewsItem:
+    layer: core
+    status: planned
+    phase: B
+    description: 뉴스 한 건의 메타데이터(제목·날짜·언론사·링크·검색 API가 준 짧은 요약). 기사 본문은 저장하지 않는다
+    properties:
+      news_id: {type: string, id: true, required: true, description: "링크의 해시"}
+      title: {type: string, required: true}
+      published_on: {type: date}
+      source_name: {type: string}
+      url: {type: string, required: true}
+      snippet: {type: string, description: "API가 제공한 짧은 요약만. 근거 구절로도 쓴다"}
+
+relations:
+  ANNOUNCED:
+    domain: [Company]
+    range: [Event]
+    layer: core
+    status: implemented
+    method: rule
+    description: 기업이 수시공시로 사건을 공시했다 (events.jsonl의 corp_code로 연결)
+  INVOLVES:
+    domain: [Event]
+    range: [Organization]
+    layer: core
+    status: implemented
+    method: rule
+    description: 사건의 상대방·대상. 공급계약은 '계약상대', 지분투자는 발행회사, 합병은 합병상대회사 칸에서 읽는다. 회사분할로 새로 생기는 법인은 기존 기업과 같다고 볼 수 없어 연결하지 않는다
+    properties:
+      role: {type: string, enum: [counterparty, investee, merger_partner, subsidiary]}
+      raw_name: {type: string, description: "원문 표기"}
+  SUPPLIES_TO:
+    domain: [Organization]
+    range: [Organization]
+    layer: domain
+    status: implemented
+    method: derived
+    description: 공급계약 Event에서 유도한다. 공시한 기업(공급자) -> 계약상대(고객). 본문 추출이 아니라 표 값에서 규칙으로 만든다. 정정 후 본문이 있는 정정공시가 원공시를 대체하면 원공시에서는 만들지 않는다
+    properties:
+      via_event: {type: string, description: "근거가 된 Event의 event_id"}
+      amount_krw: {type: integer}
+      start: {type: date}
+      end: {type: date}
+  CORRECTS:
+    domain: [Event]
+    range: [Event]
+    layer: core
+    status: implemented
+    method: rule
+    description: 정정공시가 원공시를 정정한다. 같은 기업·유형·원공시 제출일의 이벤트가 정확히 1건이면 basis=explicit로 연결한다. 제출일을 읽지 못한 정정공시는 같은 기업·유형의 이전 비정정 공시가 1건뿐일 때만 basis=inferred로 연결하고 사람이 확인한다. 0건(수집 범위 밖)이면 Event.correction_status=unresolved, 2건 이상이면 ambiguous로 남기고 관계는 만들지 않는다
+    properties:
+      basis: {type: string, enum: [explicit, inferred]}
+
+  SUBSIDIARY_OF:
+    domain: [Organization]
+    range: [Company]
+    layer: core
+    status: implemented
+    method: rule
+    description: 종속회사 -> 모회사. "(종속회사의주요경영사항)" 공시 표 첫 행("종속회사인 <이름>의 주요경영사항 신고")에서 읽는다. 지분율은 공시에 없어 비워 둔다(연결재무제표 주석의 종속기업 표는 미구현)
+    properties:
+      ownership_pct: {type: float}
+      basis: {type: string, enum: [disclosure], description: "종속회사임을 공시 본문이 직접 밝힘"}
+      first_event: {type: string, description: "처음 확인된 공시의 event_id"}
+      n_events: {type: integer, description: "이 종속회사에 대한 공시 건수"}
+  MENTIONS:
+    domain: [Document, NewsItem]
+    range: [Organization]
+    layer: core
+    status: planned
+    method: llm
+    description: 문서·뉴스가 어떤 기업을 어떤 역할로 언급하는가. 역할과 근거 구절을 관계에 둔다
+    source_sections: [사업의 개요, 원재료 및 생산설비, 매출 및 수주상황, 주요계약 및 연구개발활동, 뉴스 제목·요약]
+    evidence_required: true
+    properties:
+      role: {type: string, enum: [customer, supplier, competitor, investee, partner, other]}
+      section: {type: string}
+  COMPETES_WITH:
+    domain: [Organization]
+    range: [Organization]
+    layer: domain
+    status: stretch
+    method: llm
+    symmetric: true
+    description: 경쟁 관계. 시간이 남을 때만
+    source_sections: [사업의 개요]
+    evidence_required: true
+  ABOUT:
+    domain: [Event, NewsItem]
+    range: [Topic]
+    layer: domain
+    status: implemented
+    method: rule
+    description: 사건·뉴스가 어떤 주제에 대한 것인가. 사건 유형이 정하는 기본 주제(basis=primary)와, topics.csv 키워드를 목적·대상 등 핵심 필드에 적용해 붙이는 보조 주제(basis=keyword)로 나뉜다
+    properties:
+      basis: {type: string, enum: [primary, keyword]}
+      matched: {type: string, description: "primary면 사건 유형, keyword면 걸린 키워드"}
+  HAS_FACT:
+    domain: [Company]
+    range: [FinancialFact]
+    layer: core
+    status: implemented
+    method: api
+  REPORTED_IN:
+    domain: [FinancialFact, Event]
+    range: [Document]
+    layer: core
+    status: implemented
+    method: api
+  FROM_DOCUMENT:
+    domain: [Evidence]
+    range: [Document]
+    layer: core
+    status: planned
+    method: llm
+
+provenance:
+  # Neo4j 관계 속성에는 중첩 구조를 넣을 수 없어, LLM 추출 근거는 Evidence 노드로 두고 관계에는 id 목록만 둔다.
+  relationship_property: evidence_ids
+  evidence_class: Evidence
+  rules:
+    - "규칙 기반으로 만든 값(Event 필드, 재무)은 접수번호와 표 안의 키 경로(events.jsonl의 kv)로 추적한다"
+    - "LLM이 추출한 관계(evidence_required=true)는 Evidence가 1개 이상 없으면 적재하지 않는다"
+    - "Evidence.text_span은 해당 섹션 텍스트에 그대로 포함된 문자열이어야 한다 (포함되지 않으면 추출 결과를 버린다)"
+    - "객체(상대 기업)가 별칭 사전으로 해소되지 않으면 새 노드를 만들되 status=unresolved로 표시한다"
+    - "표 값 사이의 관계가 맞지 않으면(비율 = 금액/기준금액) 적재하지 않고 QA에 올린다"
+
+entity_resolution:
+  company_anchor: corp_code
+  counterparty_policy: "계약상대 표기(한글 + 영문 병기 등)를 정규화해 org_id로 만든다. 수집 대상 기업의 별칭과 일치하면 Company로 연결한다"
+  anonymized_policy: "'A사', '고객A' 같은 익명 표기는 ExternalOrganization(anonymized=true)으로 두고 다른 문서의 같은 표기와 자동 병합하지 않는다"
+  topic_vocabulary: config/ontology/topics.csv
+
+competency_questions:
+  - id: CQ1
+    question: "A사의 최근 3년 매출과 영업이익 추이는?"
+    type: single_hop
+    uses: [HAS_FACT]
+    data_sources: [metrics.csv]
+    risk: "연결 데이터가 없는 기업은 별도 기준이라 직접 비교 불가"
+  - id: CQ2
+    question: "A사가 최근 공시한 투자·계약 사건과 규모(자기자본·매출 대비 비율)는?"
+    type: single_hop
+    uses: [ANNOUNCED]
+    data_sources: [events.jsonl]
+    risk: "수집은 기업당 최신 수시공시 10건으로 제한"
+  - id: CQ3
+    question: "A사의 공급계약 상대방은 누구이고 금액·기간은?"
+    type: single_hop
+    uses: [ANNOUNCED, INVOLVES]
+    data_sources: [events.jsonl]
+    risk: "상대방이 비공개('-')인 계약이 있을 수 있음"
+  - id: CQ4
+    question: "정정공시가 원공시의 어떤 항목(금액·기간)을 바꿨나?"
+    type: single_hop
+    uses: [CORRECTS]
+    data_sources: [events.jsonl]
+    risk: "원공시가 수집 범위 밖이면 연결 불가(resolved=false)"
+  - id: CQ5
+    question: "같은 고객에게 납품하는 계약이 있는 다른 수집 대상 기업은?"
+    type: multi_hop
+    uses: [SUPPLIES_TO]
+    data_sources: [events.jsonl]
+    risk: "공급계약 공시 건수가 적으면 겹치는 고객이 없을 수 있음"
+  - id: CQ6
+    question: "HBM 이슈와 연결된 기업과 사건은?"
+    type: multi_hop
+    uses: [ANNOUNCED, ABOUT]
+    data_sources: [events.jsonl, topics.csv]
+    risk: "키워드 태깅의 재현율·정밀도는 골든셋으로 측정해야 함"
+  - id: CQ7
+    question: "A사는 다른 기업의 사업보고서에서 어떤 역할(고객·공급·경쟁)로 언급되나? 근거 문장은?"
+    type: multi_hop
+    uses: [MENTIONS, FROM_DOCUMENT]
+    data_sources: [sections.jsonl]
+    risk: "고객·공급사를 익명으로 쓰는 기업이 많음"
+  - id: CQ8
+    question: "최근 한 달 A사 관련 뉴스의 주제 분포와 같은 시기의 공시 사건은?"
+    type: multi_hop
+    uses: [MENTIONS, ABOUT, ANNOUNCED]
+    data_sources: [뉴스 메타데이터, events.jsonl]
+    risk: "선택 단계(phase B). 뉴스 API 약관·제공 항목 확인 필요"
+  - id: CQ9
+    question: "답변에 쓰인 관계·수치의 근거 문서와 원문 위치는?"
+    type: verification
+    uses: [FROM_DOCUMENT, REPORTED_IN]
+    data_sources: [Evidence, Document]
+    risk: "규칙 기반 값은 kv 경로, LLM 추출은 Evidence 구절로 추적"

@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "semigraph"
+version = "0.1.0"
+description = "반도체 밸류체인 공시 데이터를 근거 추적이 가능한 지식그래프로 구조화하고 GraphRAG로 질의하는 프로젝트"
+readme = "README.md"
+requires-python = ">=3.9"
+dynamic = ["dependencies"]  # 의존성 목록은 requirements.txt 한 곳에서만 관리한다
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+serve = ["fastapi", "uvicorn", "neo4j", "langgraph"]  # API 서빙(에이전트 v2는 임베딩이 필요 없다)
+eval = ["numpy", "faiss-cpu", "sentence-transformers", "neo4j", "langgraph"]  # 평가·서빙에만 필요(수집·그래프 변환에는 불필요)
+
+[project.scripts]
+semigraph = "semigraph.cli:main"
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+filterwarnings = ["ignore:The 'strip_cdata' option:DeprecationWarning"]  # bs4+lxml 신버전 조합의 외부 경고
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["eval/frozen"]  # 동결한 평가 코드 복사본은 검사·수정하지 않는다
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/semigraph/graph.py" = ["E501"]
+"src/semigraph/evaluation/*" = ["E501"]  # 프롬프트·질의 문자열
+"src/semigraph/agent/*" = ["E501"]  # 한글 설명·정규식 문자열
+"scripts/make_heldout.py" = ["E501", "B023"]  # 질문 문장 템플릿
+"scripts/make_wording_set.py" = ["E501"]
+"scripts/list_groups.py" = ["E501"]
+"scripts/render_agent_figures.py" = ["E501"]
+"scripts/measure_latency.py" = ["E501"]
+"src/semigraph/serve/*" = ["E501"]
+"tests/*" = ["E501"]  # 테스트 픽스처의 긴 한글 문자열 허용

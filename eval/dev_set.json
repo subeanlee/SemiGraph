@@ -1,0 +1,84 @@
+{
+ "_설명": "프롬프트·도구를 다듬는 연습용 질문. 정답은 그래프에서 뽑은 값이라 사람이 DART로 확인하지 않았다. 골든셋과 다른 질문이며 결과를 보고서에 쓰지 않는다.",
+ "questions": [
+  {
+   "q_id": "D1",
+   "question": "리노공업이 공시한 주권매매거래정지는 몇 건인가?",
+   "checks": [
+    {
+     "kind": "counts_include",
+     "value": [
+      2
+     ]
+    }
+   ],
+   "must_cite": []
+  },
+  {
+   "q_id": "D2",
+   "question": "SK하이닉스가 공시한 영업양도결정은 종속회사 공시를 포함해 몇 건인가?",
+   "checks": [
+    {
+     "kind": "counts_include",
+     "value": [
+      3
+     ]
+    }
+   ],
+   "must_cite": []
+  },
+  {
+   "q_id": "D3",
+   "question": "DB하이텍이 공시한 회사합병결정을 정정한 공시의 접수번호는?",
+   "checks": [
+    {
+     "kind": "id_set",
+     "value": [
+      "20250324801003",
+      "20250730800445"
+     ]
+    }
+   ],
+   "must_cite": [
+    "20250324801003",
+    "20250730800445"
+   ]
+  },
+  {
+   "q_id": "D4",
+   "question": "삼성전자가 공시한 타법인주식 및 출자증권 취득결정은 몇 건인가?",
+   "checks": [
+    {
+     "kind": "counts_include",
+     "value": [
+      2
+     ]
+    }
+   ],
+   "must_cite": []
+  },
+  {
+   "q_id": "D5",
+   "question": "리노공업이 SK하이닉스와 체결한 공급계약 공시가 있는가?",
+   "checks": [
+    {
+     "kind": "absent"
+    }
+   ],
+   "must_cite": []
+  },
+  {
+   "q_id": "D6",
+   "question": "한미반도체가 공시한 타법인주식 및 출자증권 취득결정은 몇 건인가?",
+   "checks": [
+    {
+     "kind": "counts_include",
+     "value": [
+      2
+     ]
+    }
+   ],
+   "must_cite": []
+  }
+ ]
+}

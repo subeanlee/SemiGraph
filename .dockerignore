@@ -1,0 +1,7 @@
+.git
+.env
+data
+eval/runs
+eval/frozen
+**/__pycache__
+.venv
