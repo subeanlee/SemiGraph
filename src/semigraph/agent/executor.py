@@ -91,6 +91,48 @@ def _row_phrases(row: dict, outputs: set[str]) -> list[str]:
     return ph
 
 
+def _topic(word: str) -> str:
+    """주제 조사를 붙인다: 마지막 글자에 받침이 있으면 '은', 없으면 '는'."""
+    last = word.rstrip()[-1:]
+    return word + ("은" if "가" <= last <= "힣" and (ord(last) - 0xAC00) % 28 else "는")
+
+
+def _row_pairs(row: dict, outputs: set[str]) -> list[tuple[str, str]]:
+    """`_row_phrases`와 같은 항목을 (이름, 값) 쌍으로 돌려준다(비율 제외). 서술형 문장용."""
+    et = row["event_type"]
+    pairs = []
+    if "field:counterparty" in outputs:
+        pairs.append(("계약상대", _field(row, "counterparty")))
+    if "field:amount" in outputs:
+        pairs.append((AMOUNT_LABEL.get(et, "금액"), _field(row, "amount")))
+    if "field:start" in outputs and "field:end" in outputs:
+        pairs.append(("기간", f"{_field(row, 'start')} ~ {_field(row, 'end')}"))
+    else:
+        for key, label in (("field:start", "시작일"), ("field:end", "종료일")):
+            if key in outputs:
+                pairs.append((label, _field(row, key.split(":")[1])))
+    if "field:announced_on" in outputs:
+        pairs.append(("접수일", row["announced_on"]))
+    return pairs
+
+
+def _fields_sentence(rows: list[dict], outputs: set[str]) -> str:
+    if len(rows) == 1:
+        row = rows[0]
+        pairs = _row_pairs(row, outputs)
+        out = ("이고, ".join(f"{_topic(k)} {v}" for k, v in pairs) + "입니다.") if pairs else ""
+        if "ratio" in outputs:
+            out = (out + " " if out else "") + f"관련 수치는 다음과 같습니다. {_ratio_text(row)}."
+        return out
+    return f"공시별 결과는 다음과 같습니다. {_fields_text(rows, outputs)}."
+
+
+def _sum_sentence(effective: list[dict]) -> str:
+    amounts = [r["amount_krw"] for r in effective if r["amount_krw"] is not None]
+    missing = len(effective) - len(amounts)
+    return f"금액 합계는 {sum(amounts):,}원입니다" + (f"(금액이 없는 {missing}건 제외)" if missing else "") + "."
+
+
 def _sum_text(effective: list[dict]) -> str:
     amounts = [r["amount_krw"] for r in effective if r["amount_krw"] is not None]
     missing = len(effective) - len(amounts)
@@ -117,7 +159,13 @@ def abstain(store, plan: dict) -> dict:
     if plan["company"] and plan["event_type"]:
         total = store.count(company=plan["company"], event_type=plan["event_type"])
         hint = " (같은 기업·유형의 공시는 있으나 조건에 맞는 것이 없음)" if total else " (이 기업의 해당 유형 공시가 수집 범위에 없음)"
-    return {"answer": ABSTAIN + hint, "cited": [], "selected": [], "facts": {"fetched": 0, "selected": 0}}
+    return {
+        "answer": ABSTAIN + hint,
+        "sentence": f"조건에 맞는 공시를 근거에서 찾지 못했습니다{hint}.",
+        "cited": [],
+        "selected": [],
+        "facts": {"fetched": 0, "selected": 0},
+    }
 
 
 def compute(store, plan: dict, intent: Intent, fetched: list[dict], selected: list[dict]) -> dict:
@@ -142,16 +190,33 @@ def compute(store, plan: dict, intent: Intent, fetched: list[dict], selected: li
         + "; ".join(f"[{r['event_id']}] {r['announced_on']} {r['company']} {r['event_type']} {_won(r['amount_krw'])}" for r in rows[:8]),
         "fields": lambda: _fields_text(rows, outputs),
     }
-    parts = []
+    # 화면용 서술 문장. 같은 값으로 만들고, 채점에 쓰는 answer(짧은 형태)는 바꾸지 않는다.
+    groups = group_counts(store, plan, selected) if "group_count" in outputs else []
+    n_rows = len(rows) if intent.pick else len(selected)
+    sentence_of = {
+        "group_count": lambda: f"기업별 공시 건수는 {', '.join(groups)}입니다.",
+        "count": lambda: f"{_topic(label)} {n_rows}건입니다.",
+        "count_effective": lambda: f"정정으로 대체된 공시를 제외한 유효 건수는 {len(effective)}건입니다.",
+        "sum": lambda: _sum_sentence(effective),
+        "ids": lambda: f"{_topic('접수번호')} " + sep.join(r["event_id"] for r in rows) + "입니다.",
+        "exists": lambda: f"해당하는 공시가 있습니다({len(rows)}건).",
+        "fields": lambda: _fields_sentence(rows, outputs),
+    }
+    if "group_count" in outputs:
+        phrase["group_count"] = lambda: ", ".join(groups)
+    parts, sentences = [], []
     for key in OUTPUT_ORDER:
         if key in field_keys:
             key = "fields"
         if (key in outputs or key == "fields" and field_keys) and key in phrase:
-            parts.append(phrase.pop(key)())
+            text = phrase.pop(key)()
+            parts.append(text)
+            sentences.append(text + "." if key == "lookup" else sentence_of[key]())
     answer = ", ".join(p for p in parts if p)
     cited = [r["event_id"] for r in rows]
     return {
         "answer": answer,
+        "sentence": " ".join(x for x in sentences if x),
         "cited": cited,
         "selected": rows,
         "facts": {"fetched": len(fetched), "selected": len(selected), "effective": len(effective), "picked": len(rows)},

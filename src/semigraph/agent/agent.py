@@ -34,6 +34,7 @@ class State(TypedDict, total=False):
     fetched: list
     selected: list
     answer: str
+    sentence: str
     cited: list
     facts: dict
     checks: dict
@@ -83,11 +84,11 @@ class SemiGraphAgent:
     def abstain(self, s: State) -> State:
         out = executor.abstain(self.store, s["plan"])
         out["facts"]["fetched"] = len(s["fetched"])
-        return {"answer": out["answer"], "cited": [], "selected": [], "facts": out["facts"]}
+        return {"answer": out["answer"], "sentence": out["sentence"], "cited": [], "selected": [], "facts": out["facts"]}
 
     def compute(self, s: State) -> State:
         out = executor.compute(self.store, s["plan"], s["intent"], s["fetched"], s["selected"])
-        return {"answer": out["answer"], "cited": out["cited"], "selected": out["selected"], "facts": out["facts"]}
+        return {"answer": out["answer"], "sentence": out["sentence"], "cited": out["cited"], "selected": out["selected"], "facts": out["facts"]}
 
     def validate(self, s: State) -> State:
         retrieved = {r["event_id"] for r in s["fetched"]}
@@ -130,6 +131,7 @@ class SemiGraphAgent:
             s.update(self.validate(s))
         return {
             "answer": s["answer"],
+            "sentence": s["sentence"],
             "cited": s["cited"],
             "retrieved_ids": [r["event_id"] for r in s["fetched"]],
             "evidence": executor.evidence_text(s["plan"], s["intent"], s["fetched"], s["selected"], s["facts"]),

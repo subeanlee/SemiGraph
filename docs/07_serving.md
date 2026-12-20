@@ -11,8 +11,9 @@
 ## 엔드포인트
 | 경로 | 설명 |
 |---|---|
+| `GET /` | 질문 입력 화면(HTML 한 장, 외부 라이브러리 없음). 답, 근거 접수번호, 질문에서 읽은 조건, 코드 검증 결과를 보여 준다 |
 | `GET /health` | 상태, 백엔드, LLM 이름(LLM 없으면 null) |
-| `POST /ask` | 본문 `{"question": "..."}`(1~500자). 응답: `answer`, `cited`, `plan`, `intent`, `intent_source`, `notes`, `checks`, `retrieved_count`, `seconds` |
+| `POST /ask` | 본문 `{"question": "..."}`(1~500자). 응답: `answer`(채점에 쓰는 짧은 답), `answer_sentence`(화면용 서술 문장), `cited`, `plan`, `intent`, `intent_source`, `notes`, `checks`, `retrieved_count`, `seconds` |
 
 저장소 연결 오류는 오류 종류만 알리고 내부 정보(비밀번호 등)를 응답에 싣지 않는다. 서버는 `127.0.0.1`에만 연다.
 
@@ -25,11 +26,13 @@
 
 LLM 없이: `SEMIGRAPH_USE_LLM=0 uvicorn ...`
 
-컨테이너로 올리기(선택, 같은 compose 프로젝트라 기존 Neo4j 컨테이너와 데이터 볼륨을 그대로 쓴다):
-
-    docker compose -f neo4j/docker-compose.yml up -d --build api
-
-모델은 컨테이너 밖의 Ollama를 `host.docker.internal:11434`로 호출한다.
+## 웹 화면 (`GET /`)
+서버를 켜고 브라우저에서 `http://127.0.0.1:8000/`을 열면 질문 화면이 나온다. 상단 배지에 그래프 백엔드와 LLM 사용 여부가 표시된다.
+- 화면의 조건 칸은 질문에서 뽑은 기업·유형·상대방·날짜 등이다. LLM을 켠 서버에서는 LLM이 추출하고 코드가 이름·유형을 보정한 값이고, 끈 서버에서는 규칙으로 읽은 값이다. 답과 근거 접수번호는 코드가 만든다.
+- 태그 "의도 해석: 규칙"은 무엇을 구하는 질문인지(건수·접수번호 등)를 규칙만으로 정했다는 뜻이고, "의도 해석: LLM 보완"은 규칙이 읽지 못한 부분을 LLM이 채웠다는 뜻이다.
+- 근거 접수번호(14자리)는 DART 공시 뷰어로 연결된다.
+- 큰 글씨의 답은 서술 문장(`answer_sentence`)이고, 그 아래에 계산 결과 원문(`answer`)을 작게 보여 준다. 채점과 "같은 답" 비교는 `answer`로만 한다.
+- 서술 문장은 같은 계산 값에 고정 문형(템플릿)을 씌워 만들며 LLM이 쓰지 않는다. LLM이 문장을 쓰게 하는 것은 아직 붙이지 않았다(`README`의 한계 참고).
 
 ## 측정 결과 (골든 20문항, 한 번씩, Apple M2 8GB, 로컬)
 | 경로 | 첫 호출 | 이후 평균 | 중앙값 | 최대 |

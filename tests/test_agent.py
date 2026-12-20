@@ -202,11 +202,38 @@ def test_api_ask_and_health(store):
         _check_api(client)
 
 
+def test_sentence_is_display_only_and_keeps_answer(agent):
+    """서술 문장(sentence)은 화면용이다. 채점에 쓰는 짧은 답(answer)은 그대로여야 한다."""
+    out = ask(agent, "한미반도체 신규시설투자의 정정공시는 몇 건이고 접수번호는?")
+    assert out["answer"] == "정정공시 1건, 접수번호 F2"
+    assert out["sentence"] == "정정공시는 1건입니다. 접수번호는 F2입니다."
+    assert ask(agent, "삼성전자 공급계약의 최초 공시(2025년 7월 28일)에서 계약상대는 어떻게 표기되었나?")["sentence"] == "계약상대는 글로벌 대형기업입니다."
+    assert ask(agent, "한미반도체 신규시설투자의 최종 투자금액은?")["sentence"] == "투자금액은 44,555,485,000원입니다."
+    out = ask(agent, "한미반도체가 현대자동차와 체결한 공급계약 공시가 있는가?")
+    assert out["answer"].startswith("근거에 없음") and out["sentence"].startswith("조건에 맞는 공시를 근거에서 찾지 못했습니다")
+
+
+def test_topic_particle_and_pairs_match_phrases(agent):
+    from semigraph.agent.executor import _row_pairs, _row_phrases, _topic
+
+    assert [_topic(w) for w in ("계약상대", "계약금액", "시작일", "접수번호", "기간")] == ["계약상대는", "계약금액은", "시작일은", "접수번호는", "기간은"]
+    plan = {"company": "삼성전자", "event_type": "supply_contract", "topic": "", "counterparty": "", "announced_on": "", "scope": ""}
+    outputs = {"field:counterparty", "field:amount", "field:start", "field:end", "field:announced_on"}
+    rows = agent.store.find_events(**plan)
+    assert rows
+    for r in rows:  # 문장용 쌍과 기존 짧은 답의 항목이 어긋나면 안 된다
+        assert [f"{k} {v}" for k, v in _row_pairs(r, outputs)] == _row_phrases(r, outputs)
+
+
 def _check_api(client):
+    page = client.get("/")
+    assert page.status_code == 200 and "text/html" in page.headers["content-type"] and "SemiGraph" in page.text
+    assert "__EXAMPLES__" not in page.text  # 예시 질문이 채워져 나가야 한다
     assert client.get("/health").json() == {"status": "ok", "backend": "csv", "llm": None}
     r = client.post("/ask", json={"question": "한미반도체 신규시설투자의 정정공시는 몇 건이고 접수번호는?"})
     body = r.json()
     assert r.status_code == 200 and body["answer"].startswith("정정공시") and body["seconds"] >= 0 and body["checks"]["ids_in_retrieved"]
+    assert body["answer_sentence"] == "정정공시는 1건입니다. 접수번호는 F2입니다."
     assert client.post("/ask", json={"question": ""}).status_code == 422
     assert client.post("/ask", json={"question": "가" * 501}).status_code == 422
 

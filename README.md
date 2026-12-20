@@ -20,7 +20,7 @@ OpenDART 수집 → 공시 표 구조화(Event) → 그래프 CSV → Neo4j 적�
 | 구조화 | 수시공시 표를 규칙으로 Event화, 정정 관계 추정 | `events.py`, `graph.py` |
 | 그래프 | 노드 6종, 관계 8종, Neo4j 적재와 검증 | `neo4j/`, `docs/03_graph_catalog.md` |
 | 에이전트 | 조건 추출, 규칙 해석, 그래프 조회, 코드 계산, 근거 검증 | `src/semigraph/agent` |
-| 서빙 | `/ask`, `/health` API, Docker, AWS Lambda(컨테이너 + S3 그래프 CSV) 배포 프로토타입, 응답 시간 측정 | `src/semigraph/serve`, `Dockerfile`, `Dockerfile.lambda`, `scripts/measure_latency.py` |
+| 서빙 | `/ask`, `/health` API, 질문 화면(`/`), Docker, AWS Lambda(컨테이너 + S3 그래프 CSV) 배포 프로토타입, 응답 시간 측정 | `src/semigraph/serve`, `Dockerfile`, `Dockerfile.lambda`, `scripts/measure_latency.py` |
 | 평가 | 동결 골든셋, 코드 지문, 채점 | `src/semigraph/evaluation`, `eval/` |
 
 수집 범위는 2024-12-11부터 2026-12-10까지이며 공시 5,351건을 수집했습니다. 이 중 수시공시를 Event 67개로 구조화했고, 그래프는 노드 352개와 관계 581개입니다. 설계는 [`docs/02_ontology.md`](docs/02_ontology.md)에 있습니다.
@@ -47,6 +47,17 @@ LLM은 조건 추출(plan)과 규칙이 읽지 못한 칸의 보완(refine)에�
 - AWS Lambda(시드니, LLM 없음, S3 CSV) 배포 프로토타입: 골든 20문항 요청에 모두 응답했고(로컬 Neo4j 결과와 답이 같음) 평균 왕복 0.83초(네트워크 포함)입니다. 운영 서비스가 아니며 Lambda에는 LLM을 올리지 않았습니다.
 
 상세: [`docs/06_evaluation_report.md`](docs/06_evaluation_report.md), [`docs/07_serving.md`](docs/07_serving.md)
+
+## 질의응답 화면
+
+서버를 켜고 `http://127.0.0.1:8000/`을 열면 아래 화면이 나옵니다(Neo4j 백엔드, `llama3-open-ko-8b` 사용).
+
+![SemiGraph 질의응답 데모 화면](docs/img/demo_web.png)
+
+- 왼쪽에 질문과 예시, 오른쪽에 답·근거 접수번호·질문에서 읽은 조건·코드 검증 결과가 나옵니다. 접수번호는 DART 공시 뷰어로 연결됩니다.
+- LLM은 질문에서 조건을 뽑는 데만 쓰고, 조회·계산·근거 확인과 답 문장은 코드가 만듭니다. 서술 문장은 같은 계산 값에 고정 문형을 씌운 것입니다.
+- 위 예시는 골든셋 문항입니다(개발 중 오류 분석에 사용). 화면의 처리 시간은 그 호출 1회의 값이며, 평균은 위 평가의 측정값을 따릅니다.
+- 자료 출처: 금융감독원 DART 공시정보(OpenDART). 수집한 데이터 파일은 저장소에 포함하지 않습니다.
 
 ## 실행
 
@@ -77,7 +88,7 @@ docker compose -f neo4j/docker-compose.yml exec -T neo4j cypher-shell -u neo4j -
 
 ```bash
 python -m semigraph.agent ask "SK하이닉스 신규시설투자의 최종 투자금액은?" --backend csv
-uvicorn semigraph.serve.api:app --host 127.0.0.1 --port 8000        # Neo4j 백엔드
+uvicorn semigraph.serve.api:app --host 127.0.0.1 --port 8000        # Neo4j 백엔드. 브라우저에서 http://127.0.0.1:8000/ 열면 질문 화면
 docker compose -f neo4j/docker-compose.yml up -d --build api        # 컨테이너로 실행
 python scripts/measure_latency.py --out eval/runs/serving.jsonl     # 응답 시간 측정
 ```
@@ -102,6 +113,8 @@ tests/          오프라인 테스트(가짜 DART 응답)
 - 정정의 정정을 체인으로 잇지 않아, 정정이 여러 번 이어진 경우 유효 건수가 실제와 다를 수 있습니다.
 - 수집 기간 이전의 원공시는 없습니다. "처음 공시한 날"은 수집 기간 안의 첫 공시를 뜻합니다.
 - 규칙이 해석하지 못한 질문은 LLM 보완에 의존하며, 이 보완이 틀린 값을 고를 수 있습니다.
+- 답 문장은 계산한 값에 고정 문형을 씌운 템플릿이며 LLM이 쓰지 않습니다. LLM이 문장을 쓰게 하려면 값이 바뀌지 않았는지 검사하는 단계와 별도 평가가 필요해 아직 붙이지 않았습니다.
+- 수집 데이터가 저장소에 없어, 그래프를 다시 만들려면 OpenDART 키로 같은 기간을 수집해야 합니다. 재수집하면 정정·추가 공시로 숫자가 조금 달라질 수 있습니다.
 
 ## 데이터와 보안
 

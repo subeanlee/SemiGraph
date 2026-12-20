@@ -5,7 +5,7 @@
   SEMIGRAPH_USE_LLM   1(기본) | 0   — 0이면 규칙과 코드 계산만 쓴다(LLM 호출 없음)
   SEMIGRAPH_DATA      csv 백엔드가 읽을 data 폴더(기본 data)
   SEMIGRAPH_LLM_MODEL, OLLAMA_HOST, NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
-실행: uvicorn semigraph.serve.api:app --host 127.0.0.1 --port 8000
+실행: uvicorn semigraph.serve.api:app --host 127.0.0.1 --port 8000   (브라우저에서 http://127.0.0.1:8000/ 열면 질문 화면)
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 MAX_QUESTION_CHARS = 500
@@ -70,6 +71,12 @@ def create_app(agent=None, backend: str = "injected") -> FastAPI:
 
     app = FastAPI(title="SemiGraph QA", version="0.1.0", lifespan=lifespan)
 
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    def index() -> str:
+        from semigraph.serve.web import index_html
+
+        return index_html()
+
     @app.get("/health")
     def health() -> dict:
         ag = state["agent"]
@@ -87,6 +94,7 @@ def create_app(agent=None, backend: str = "injected") -> FastAPI:
             raise HTTPException(status_code=502, detail=f"질의 처리 중 오류: {type(e).__name__}") from e
         return {
             "answer": out["answer"],
+            "answer_sentence": out["sentence"],
             "cited": out["cited"],
             "plan": out["plan"],
             "intent": out["intent"],
